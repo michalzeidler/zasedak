@@ -9,6 +9,16 @@ const seatingRestrictionOptions = [
   { value: 'first_row', label: '1. řada' },
   { value: 'first_three_rows', label: '1.–3. řada' }
 ];
+const studentColorOptions = [
+  { value: '', label: 'Bez barvy' },
+  { value: 'red', label: 'Červená' },
+  { value: 'orange', label: 'Oranžová' },
+  { value: 'yellow', label: 'Žlutá' },
+  { value: 'green', label: 'Zelená' },
+  { value: 'blue', label: 'Modrá' },
+  { value: 'purple', label: 'Fialová' },
+  { value: 'pink', label: 'Růžová' }
+];
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
@@ -82,14 +92,16 @@ async function init() {
   if (email) email.textContent = sessionData.session.user.email || '';
   addMenu();
   if (page === 'students') await renderStudents(); else await renderClassrooms();
-  if (status) status.textContent = '';
+  if (status && !status.classList.contains('error')) status.textContent = '';
 }
 
 async function renderStudents() {
   const { data: rooms, error: roomError } = await supabase.from('classes').select('id,name').order('created_at');
   if (roomError) throw roomError;
-  const { data: students, error: studentError } = await supabase.from('students').select('id,class_id,name,sort_order,seating_restrictions').order('sort_order');
+  const { data: students, error: studentError } = await supabase.from('students').select('*').order('sort_order');
   if (studentError) throw studentError;
+  const colorsAvailable = !(students || []).some(student => !Object.hasOwn(student, 'color'));
+  if (!colorsAvailable) showError('Barvy žáků nejsou dostupné. Nejprve spusťte migraci student_colors v Supabase.');
   const byClass = new Map();
   for (const student of students || []) {
     if (!byClass.has(student.class_id)) byClass.set(student.class_id, []);
@@ -115,7 +127,7 @@ async function renderStudents() {
       seatingRestrictionOptions.filter(option => student.seating_restrictions?.includes(option.value)).slice(0, 1).map(option => option.value)
     )]));
     detail.hidden = false;
-    detail.innerHTML = `<div class="student-table-heading"><div><div class="eyebrow">SEZNAM TŘÍDY</div><h2>${esc(room.name)}</h2></div><button type="button" class="student-table-back">Zpět na třídy</button></div>${room.students.length ? `<div class="student-table-scroll"><table class="student-rules-table"><thead><tr><th>Jméno žáka</th><th>Nemá sedět s</th><th>Omezení</th></tr></thead><tbody>${room.students.map(student => { const selected = ruleMap.get(student.id) || new Set(); const names = room.students.filter(other => other.id !== student.id && selected.has(other.id)).map(other => other.name); const restrictions = seatingRestrictionOptions.filter(option => restrictionMap.get(student.id).has(option.value)).map(option => option.label); return `<tr><th>${esc(student.name)}</th><td><button type="button" class="student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${names.length ? esc(names.join(', ')) : 'Vybrat žáky'}</span><span>⌄</span></button></td><td><button type="button" class="student-restriction-picker student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${restrictions.length ? esc(restrictions.join(', ')) : 'Vybrat omezení'}</span><span>⌄</span></button></td></tr>`; }).join('')}</tbody></table></div><div id="student-rule-popover" class="student-rule-popover" hidden></div><div id="student-restriction-popover" class="student-rule-popover" hidden></div>` : '<div class="directory-empty">V této třídě zatím nejsou žádní žáci.</div>'}`;
+    detail.innerHTML = `<div class="student-table-heading"><div><div class="eyebrow">SEZNAM TŘÍDY</div><h2>${esc(room.name)}</h2></div><button type="button" class="student-table-back">Zpět na třídy</button></div>${room.students.length ? `<div class="student-table-scroll"><table class="student-rules-table"><thead><tr><th>Jméno žáka</th><th>Nemá sedět s</th><th>Omezení</th></tr></thead><tbody>${room.students.map(student => { const selected = ruleMap.get(student.id) || new Set(); const names = room.students.filter(other => other.id !== student.id && selected.has(other.id)).map(other => other.name); const restrictions = seatingRestrictionOptions.filter(option => restrictionMap.get(student.id).has(option.value)).map(option => option.label); const colorLabel = studentColorOptions.find(option => option.value === (student.color || ''))?.label || 'Bez barvy'; return `<tr><th scope="row"><button type="button" class="student-color-picker" data-student-id="${esc(student.id)}" data-student-color="${esc(student.color || '')}" aria-label="${esc(`${student.name}: změnit barvu, ${colorLabel}`)}" ${colorsAvailable ? '' : 'disabled'}><span class="student-color-swatch" aria-hidden="true"></span><span>${esc(student.name)}</span><span class="student-color-chevron" aria-hidden="true">⌄</span></button></th><td><button type="button" class="student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${names.length ? esc(names.join(', ')) : 'Vybrat žáky'}</span><span>⌄</span></button></td><td><button type="button" class="student-restriction-picker student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${restrictions.length ? esc(restrictions.join(', ')) : 'Vybrat omezení'}</span><span>⌄</span></button></td></tr>`; }).join('')}</tbody></table></div><div id="student-rule-popover" class="student-rule-popover" hidden></div><div id="student-restriction-popover" class="student-rule-popover" hidden></div><div id="student-color-popover" class="student-rule-popover" hidden></div>` : '<div class="directory-empty">V této třídě zatím nejsou žádní žáci.</div>'}`;
     detail.querySelector('.student-table-back').addEventListener('click', () => { detail.hidden = true; content.querySelectorAll('.student-class-tile').forEach(button => button.classList.remove('selected')); });
 
     const popover = $('#student-rule-popover');
@@ -126,6 +138,7 @@ async function renderStudents() {
       const selected = ruleMap.get(currentId) || new Set();
       if (!popover.hidden && popover.dataset.studentId === currentId) { popover.hidden = true; return; }
       $('#student-restriction-popover').hidden = true;
+      $('#student-color-popover').hidden = true;
       popover.dataset.studentId = currentId;
       popover.innerHTML = `<div class="student-rule-popover-title">Nemá sedět s</div><div class="student-rule-options">${eligible.map(other => `<label class="student-rule-option"><input type="checkbox" value="${esc(other.id)}" ${selected.has(other.id) ? 'checked' : ''}><span>${esc(other.name)}</span></label>`).join('') || '<span class="student-rule-empty">Ve třídě není další žák.</span>'}</div><button type="button" class="student-rule-done">Hotovo</button>`;
 
@@ -153,6 +166,7 @@ async function renderStudents() {
       const selected = restrictionMap.get(currentId);
       if (!restrictionPopover.hidden && restrictionPopover.dataset.studentId === currentId) { restrictionPopover.hidden = true; return; }
       popover.hidden = true;
+      $('#student-color-popover').hidden = true;
       restrictionPopover.dataset.studentId = currentId;
       restrictionPopover.innerHTML = `<div class="student-rule-popover-title">Omezení</div><div class="student-rule-options">${seatingRestrictionOptions.map(option => `<label class="student-rule-option"><input type="checkbox" value="${option.value}" ${selected.has(option.value) ? 'checked' : ''}><span>${option.label}</span></label>`).join('')}</div><button type="button" class="student-rule-done">Hotovo</button>`;
       positionPickerPopover(restrictionPopover, picker);
@@ -161,7 +175,7 @@ async function renderStudents() {
         const inputs = [...restrictionPopover.querySelectorAll('input')];
         const next = input.checked ? [input.value] : [];
         inputs.forEach(option => { option.checked = next.includes(option.value); });
-        const controls = [...content.querySelectorAll('button'), ...restrictionPopover.querySelectorAll('input')];
+        const controls = [...content.querySelectorAll('button'), ...restrictionPopover.querySelectorAll('input')].filter(control => !control.disabled);
         controls.forEach(control => { control.disabled = true; });
         try {
           const { error } = await supabase.from('students').update({ seating_restrictions: next }).eq('id', currentId);
@@ -181,12 +195,46 @@ async function renderStudents() {
       }));
       restrictionPopover.querySelector('.student-rule-done').addEventListener('click', () => { restrictionPopover.hidden = true; });
     }));
+    const colorPopover = $('#student-color-popover');
+    detail.querySelectorAll('.student-color-picker').forEach(picker => picker.addEventListener('click', event => {
+      event.stopPropagation();
+      const student = room.students.find(item => item.id === picker.dataset.studentId);
+      if (!colorPopover.hidden && colorPopover.dataset.studentId === student.id) { colorPopover.hidden = true; return; }
+      popover.hidden = true;
+      restrictionPopover.hidden = true;
+      colorPopover.dataset.studentId = student.id;
+      colorPopover.innerHTML = `<div class="student-rule-popover-title">Barva žáka: ${esc(student.name)}</div><div class="student-rule-options">${studentColorOptions.map(option => `<label class="student-rule-option"><input type="radio" name="student-color" value="${option.value}" ${(student.color || '') === option.value ? 'checked' : ''}><span class="student-color-swatch" data-student-color="${option.value}" aria-hidden="true"></span><span>${option.label}</span></label>`).join('')}</div><button type="button" class="student-rule-done">Hotovo</button>`;
+      positionPickerPopover(colorPopover, picker);
+
+      colorPopover.querySelectorAll('input').forEach(input => input.addEventListener('change', async () => {
+        const inputs = [...colorPopover.querySelectorAll('input')];
+        const controls = [...content.querySelectorAll('button'), ...inputs].filter(control => !control.disabled);
+        controls.forEach(control => { control.disabled = true; });
+        try {
+          const color = input.value || null;
+          const { data, error } = await supabase.from('students').update({ color }).eq('id', student.id).eq('class_id', room.id).select('id').maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error('Barvu se nepodařilo uložit. Žák již není dostupný.');
+          student.color = color;
+          picker.dataset.studentColor = color || '';
+          const label = studentColorOptions.find(option => option.value === (color || '')).label;
+          picker.setAttribute('aria-label', `${student.name}: změnit barvu, ${label}`);
+          showToast('Barva byla uložena.');
+        } catch (error) {
+          inputs.forEach(option => { option.checked = option.value === (student.color || ''); });
+          showToast(error.message || 'Barvu se nepodařilo uložit.', true);
+        } finally {
+          controls.forEach(control => { control.disabled = false; });
+        }
+      }));
+      colorPopover.querySelector('.student-rule-done').addEventListener('click', () => { colorPopover.hidden = true; });
+    }));
     detail.scrollIntoView({ behavior:'smooth', block:'start' });
   }));
 
   document.addEventListener('click', event => {
-    for (const popover of [$('#student-rule-popover'), $('#student-restriction-popover')]) {
-      if (popover && !popover.hidden && !popover.contains(event.target) && !event.target.closest('.student-rule-picker')) popover.hidden = true;
+    for (const popover of [$('#student-rule-popover'), $('#student-restriction-popover'), $('#student-color-popover')]) {
+      if (popover && !popover.hidden && !popover.contains(event.target) && !event.target.closest('.student-rule-picker, .student-color-picker')) popover.hidden = true;
     }
   });
 }

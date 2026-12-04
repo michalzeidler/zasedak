@@ -17,8 +17,11 @@ create table if not exists public.students (
   seat_index integer check (seat_index is null or seat_index >= 0),
   sort_order integer not null default 0,
   seating_restrictions text[] not null default '{}',
+  color text,
   constraint students_seating_restrictions_valid
-    check (seating_restrictions <@ array['first_row', 'first_three_rows']::text[])
+    check (seating_restrictions <@ array['first_row', 'first_three_rows']::text[]),
+  constraint students_color_valid
+    check (color is null or color in ('red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'))
 );
 
 create table if not exists public.student_seating_exclusions (

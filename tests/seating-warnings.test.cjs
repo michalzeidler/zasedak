@@ -75,3 +75,18 @@ test('rendering marks only incorrectly seated students and describes the warning
   assert.equal(panel.hidden, true);
   assert.doesNotMatch(element('#desk-grid').innerHTML, /seat-warning-icon/);
 });
+
+test('student colors are rendered on occupied seats while the default is uncolored', () => {
+  const { context, element } = createApp();
+  vm.runInContext(`
+    state.activeClass = { rows: 1, desksPerRow: 1, students: [
+      { id: 'a', name: 'Anna', seatIndex: 0, seatingRestrictions: [], color: 'blue' },
+      { id: 'b', name: 'Boris', seatIndex: 1, seatingRestrictions: [], color: null }
+    ] };
+    renderSeats();
+  `, context);
+  const grid = element('#desk-grid').innerHTML;
+  assert.match(grid, /data-student="a"[^>]*data-student-color="blue"/);
+  assert.match(grid, /data-student="b"[^>]*data-student-color=""/);
+  assert.doesNotMatch(grid, /student-avatar/);
+});
