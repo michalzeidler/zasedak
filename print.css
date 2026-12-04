@@ -53,6 +53,20 @@ body {
   background: #fff;
 }
 
+body.teacher-print .classroom {
+  display: flex;
+  flex-direction: column;
+}
+
+body.teacher-print .classroom .board {
+  order: 2;
+  margin: 5mm auto 0;
+}
+
+body.teacher-print .classroom .desk-grid {
+  order: 1;
+}
+
 .board {
   height: 8mm;
   margin-bottom: 5mm;

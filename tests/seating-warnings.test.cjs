@@ -19,7 +19,11 @@ function createApp(helpers = {}) {
     return elements.get(selector);
   };
   const context = vm.createContext({
-    document: { querySelector: element, querySelectorAll: () => [] },
+    document: {
+      body: { classList: { add() {}, remove() {} } },
+      querySelector: element,
+      querySelectorAll: () => []
+    },
     window: { print() { context.printCalls++; } },
     printCalls: 0,
     createClient: () => ({ auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) } }),
@@ -112,6 +116,45 @@ test('custom layout canvas fits the desks and uses regular grid desk width', asy
   assert.ok(Math.abs(grid.style['--layout-ratio'] - 3.2) < 0.001);
   assert.match(grid.innerHTML, /width:100%/);
   assert.doesNotMatch(grid.innerHTML, /print-desk-width/);
+});
+
+test('teacher print preview puts the first row next to the board', async () => {
+  const { fitLayoutToBounds } = await import('../desk-layout.mjs');
+  const { context, element } = createApp({ fitLayoutToBounds });
+  vm.runInContext(`
+    state.activeClass = { rows:3, desksPerRow:1, students:[] };
+    state.teacherPrint = true;
+    renderSeats();
+  `, context);
+
+  const grid = element('#desk-grid').innerHTML;
+  assert.ok(grid.indexOf('aria-label="Řada 3"') < grid.indexOf('aria-label="Řada 1"'));
+  assert.ok(grid.indexOf('data-seat="4"') < grid.indexOf('data-seat="0"'));
+});
+
+test('teacher print preview vertically mirrors custom layouts without changing stored positions', async () => {
+  const { fitLayoutToBounds } = await import('../desk-layout.mjs');
+  const { context, element } = createApp({ fitLayoutToBounds });
+  vm.runInContext(`
+    state.activeClass = {
+      rows:5,
+      desksPerRow:3,
+      layout:[
+        { id:'desk-top', x:.5, y:.1, rotation:0 },
+        { id:'desk-bottom', x:.5, y:.9, rotation:0 }
+      ],
+      students:[]
+    };
+    state.teacherPrint = true;
+    renderSeats();
+  `, context);
+
+  const grid = element('#desk-grid').innerHTML;
+  const topDesk = Number(grid.match(/data-desk-id="desk-top"[^>]*top:([\d.]+)%/)[1]);
+  const bottomDesk = Number(grid.match(/data-desk-id="desk-bottom"[^>]*top:([\d.]+)%/)[1]);
+  assert.ok(topDesk > 95);
+  assert.ok(bottomDesk < 5);
+  assert.equal(vm.runInContext('state.activeClass.layout[0].y', context), 0.1);
 });
 
 test('rendering marks only incorrectly seated students and describes the warning', () => {

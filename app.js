@@ -5,7 +5,7 @@ const SUPABASE_URL = 'https://jukkbhcgriohapmlmdfo.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = selector => document.querySelector(selector);
-const state = { classes: [], activeClass: null, selectedId: null, selectedDeskId: null, layoutEditing: false, isSignUp: false, saving: false, toastTimer: null };
+const state = { classes: [], activeClass: null, selectedId: null, selectedDeskId: null, layoutEditing: false, teacherPrint: false, isSignUp: false, saving: false, toastTimer: null };
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 function toast(message, error = false) { const el = $('#toast'); el.textContent = message; el.classList.toggle('error', error); el.classList.add('visible'); clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => el.classList.remove('visible'), 3200); }
 function setSaving(value) { state.saving = value; const el = $('#save-status'); el.classList.toggle('is-saving', value); el.innerHTML = `<i></i> ${value ? 'Ukládám…' : 'Uloženo'}`; }
@@ -203,14 +203,20 @@ function renderSeats() {
     }).join('');
     if (layoutDesk) {
       const position = fittedLayout.positions.find(item => item.index === deskIndex);
-      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+      const top = state.teacherPrint ? 100 - position.y : position.y;
+      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${top}%;width:${position.width}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
     }
     return `<div class="desk"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
   };
   if (Array.isArray(state.activeClass.layout)) {
     html = state.activeClass.layout.map((desk, index) => desk ? deskMarkup(index, desk) : '').join('');
   } else {
-    for (let row = 0; row < state.activeClass.rows; row++) { html += `<div class="desk-row" aria-label="Řada ${row + 1}">`; for (let desk = 0; desk < state.activeClass.desksPerRow; desk++) html += deskMarkup(row * state.activeClass.desksPerRow + desk); html += '</div>'; }
+    for (let row = 0; row < state.activeClass.rows; row++) {
+      const actualRow = state.teacherPrint ? state.activeClass.rows - row - 1 : row;
+      html += `<div class="desk-row" aria-label="Řada ${actualRow + 1}">`;
+      for (let desk = 0; desk < state.activeClass.desksPerRow; desk++) html += deskMarkup(actualRow * state.activeClass.desksPerRow + desk);
+      html += '</div>';
+    }
   }
   grid.innerHTML = html;
   if (state.layoutEditing) {
@@ -269,6 +275,18 @@ function renderStudentList() {
 async function saveSeats() { const { error }=await supabase.from('students').upsert(state.activeClass.students.map(s=>({id:s.id,class_id:state.activeClass.id,name:s.name,seat_index:s.seatIndex,sort_order:s.sortOrder||0,seating_restrictions:s.seatingRestrictions,color:s.color})),{onConflict:'id'}); if(error) throw error; }
 async function moveStudent(studentId,seatIndex){const student=state.activeClass.students.find(s=>s.id===studentId);if(!student)return;const before=state.activeClass.students.map(s=>({id:s.id,seatIndex:s.seatIndex}));const target=seatIndex===null?null:Number(seatIndex);const other=target===null?null:state.activeClass.students.find(s=>s.seatIndex===target&&s.id!==studentId);student.seatIndex=target;if(other)other.seatIndex=before.find(s=>s.id===studentId).seatIndex??null;state.selectedId=null;render();setSaving(true);try{await saveSeats();await loadClasses();setSaving(false);}catch(error){before.forEach(old=>{const s=state.activeClass.students.find(x=>x.id===old.id);if(s)s.seatIndex=old.seatIndex;});render();setSaving(false);toast(errorMessage(error),true)}}
 $('#print-seating').addEventListener('click', () => window.print());
+$('#print-teacher').addEventListener('click', () => {
+  state.teacherPrint = true;
+  document.body.classList.add('teacher-print');
+  renderSeats();
+  window.print();
+});
+window.addEventListener?.('afterprint', () => {
+  if (!state.teacherPrint) return;
+  state.teacherPrint = false;
+  document.body.classList.remove('teacher-print');
+  renderSeats();
+});
 async function openCreateClassDialog() {
   const dialog = $('#create-class-dialog'), select = $('#new-class-template'), status = $('#new-class-status');
   select.innerHTML = '<option value="">Načítám rozložení…</option>';
