@@ -1,0 +1,107 @@
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+body {
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.sidebar, .topbar, .page-heading .eyebrow, .page-heading p, .heading-actions,
+.stats-row, .room-toolbar, .seating-warnings, .room-actions, .roster-card,
+.page-footer, .toast {
+  display: none !important;
+}
+
+.app-shell, .workspace {
+  display: block;
+}
+
+.main-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page-heading {
+  display: block;
+  padding: 0 0 4mm;
+}
+
+.page-heading h1 {
+  margin: 0;
+  font-size: 18pt;
+}
+
+.room-card {
+  border: 0;
+  box-shadow: none;
+}
+
+.room-scroll {
+  overflow: visible;
+  padding: 0;
+}
+
+.classroom {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+}
+
+.board {
+  height: 8mm;
+  margin-bottom: 5mm;
+}
+
+.desk-grid {
+  gap: 3mm;
+}
+
+.desk-row {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 2mm;
+  break-inside: avoid;
+}
+
+.desk {
+  min-width: 0;
+  padding: 0;
+}
+
+.desk-top {
+  height: 15mm;
+  padding: 1mm;
+  box-shadow: none;
+}
+
+.desk-label, .desk-leg, .seat-plus, .seat-warning-icon {
+  display: none;
+}
+
+.desk-seats {
+  gap: 1mm;
+}
+
+.seat, .seat:hover {
+  height: 12mm;
+  padding: 1mm;
+  transform: none;
+}
+
+.seat.occupied.seat-warning {
+  border-color: #d9e2d9;
+}
+
+.seat.selected {
+  outline: none;
+}
+
+.desk-seats .seat-name {
+  -webkit-line-clamp: 3;
+  font-size: 10px;
+}

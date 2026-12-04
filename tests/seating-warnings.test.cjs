@@ -10,15 +10,18 @@ function createApp() {
     if (!elements.has(selector)) elements.set(selector, {
       hidden: false,
       innerHTML: '',
+      listeners: {},
       style: { setProperty() {} },
       classList: { add() {}, remove() {}, toggle() {} },
-      addEventListener() {},
+      addEventListener(type, listener) { this.listeners[type] = listener; },
       querySelectorAll() { return []; }
     });
     return elements.get(selector);
   };
   const context = vm.createContext({
     document: { querySelector: element, querySelectorAll: () => [] },
+    window: { print() { context.printCalls++; } },
+    printCalls: 0,
     createClient: () => ({ auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) } }),
     localStorage: { setItem() {} },
     setTimeout,
@@ -89,4 +92,10 @@ test('student colors are rendered on occupied seats while the default is uncolor
   assert.match(grid, /data-student="a"[^>]*data-student-color="blue"/);
   assert.match(grid, /data-student="b"[^>]*data-student-color=""/);
   assert.doesNotMatch(grid, /student-avatar/);
+});
+
+test('print button opens the browser print dialog', () => {
+  const { context, element } = createApp();
+  element('#print-seating').listeners.click();
+  assert.equal(context.printCalls, 1);
 });
