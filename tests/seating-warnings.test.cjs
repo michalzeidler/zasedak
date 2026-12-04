@@ -65,6 +65,7 @@ test('rendering marks only incorrectly seated students and describes the warning
   `, context);
   const grid = element('#desk-grid').innerHTML;
   const panel = element('#seating-warnings');
+  assert.doesNotMatch(grid, /desk-label/);
   assert.equal((grid.match(/class="seat-warning-icon"/g) || []).length, 2);
   assert.doesNotMatch(grid, /student-avatar|--student-color/);
   assert.doesNotMatch(element('#student-list').innerHTML, /student-avatar|--student-color/);

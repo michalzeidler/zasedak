@@ -79,7 +79,7 @@ body {
   box-shadow: none;
 }
 
-.desk-label, .desk-leg, .seat-plus, .seat-warning-icon {
+.desk-leg, .seat-plus, .seat-warning-icon {
   display: none;
 }
 
