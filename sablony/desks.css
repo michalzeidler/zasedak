@@ -1,0 +1,4 @@
+.template-mini-layout .template-mini-desk{position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:32px;height:18px;padding:2px;border:1px solid #aebdaf;border-radius:3px;background:#fff;transform:translate(-50%,-50%) rotate(var(--desk-rotation,0deg));box-shadow:0 2px 0 #e4e9e3}
+.template-mini-layout .template-mini-seat{min-width:0;border:1px solid #dfe7df;border-radius:2px;background:#f7f9f5}
+.template-editor .template-seat{display:flex;align-items:center;justify-content:center;min-width:0;border:1px solid #ebeee9;border-radius:5px;background:#fbfcfa;color:#78817a;pointer-events:none}
+.template-editor .template-desk-leg{display:block}
