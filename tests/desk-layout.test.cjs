@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let helpers;
 test('desk layout helpers preserve grid dimensions and normalize saved coordinates', async () => {
@@ -22,4 +24,14 @@ test('desk positions stay snapped within the classroom canvas', async () => {
   const added = helpers.findOpenDeskPosition(helpers.createGridLayout(1, 1));
   assert.notDeepEqual([added.x, added.y], [0.5, 0.5]);
   assert.equal(added.rotation, 0);
+});
+
+test('the main seating page loads absolute-positioning styles for saved layouts', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  assert.match(html, /href="\.\/styles\.css"/);
+  assert.match(css, /\.desk-grid\.layout-canvas\{[^}]*position:relative/);
+  assert.match(css, /\.layout-desk\{[^}]*position:absolute/);
+  assert.match(css, /rotate\(var\(--desk-rotation,0deg\)\)/);
 });
