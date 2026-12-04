@@ -111,13 +111,15 @@ async function renderStudents() {
       if (!ruleMap.has(rule.student_id)) ruleMap.set(rule.student_id, new Set());
       ruleMap.get(rule.student_id).add(rule.excluded_student_id);
     }
-    const restrictionMap = new Map(room.students.map(student => [student.id, new Set(student.seating_restrictions || [])]));
+    const restrictionMap = new Map(room.students.map(student => [student.id, new Set(
+      seatingRestrictionOptions.filter(option => student.seating_restrictions?.includes(option.value)).slice(0, 1).map(option => option.value)
+    )]));
     detail.hidden = false;
     detail.innerHTML = `<div class="student-table-heading"><div><div class="eyebrow">SEZNAM TŘÍDY</div><h2>${esc(room.name)}</h2></div><button type="button" class="student-table-back">Zpět na třídy</button></div>${room.students.length ? `<div class="student-table-scroll"><table class="student-rules-table"><thead><tr><th>Jméno žáka</th><th>Nemá sedět s</th><th>Omezení</th></tr></thead><tbody>${room.students.map(student => { const selected = ruleMap.get(student.id) || new Set(); const names = room.students.filter(other => other.id !== student.id && selected.has(other.id)).map(other => other.name); const restrictions = seatingRestrictionOptions.filter(option => restrictionMap.get(student.id).has(option.value)).map(option => option.label); return `<tr><th>${esc(student.name)}</th><td><button type="button" class="student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${names.length ? esc(names.join(', ')) : 'Vybrat žáky'}</span><span>⌄</span></button></td><td><button type="button" class="student-restriction-picker student-rule-picker" data-student-id="${esc(student.id)}"><span class="student-rule-value">${restrictions.length ? esc(restrictions.join(', ')) : 'Vybrat omezení'}</span><span>⌄</span></button></td></tr>`; }).join('')}</tbody></table></div><div id="student-rule-popover" class="student-rule-popover" hidden></div><div id="student-restriction-popover" class="student-rule-popover" hidden></div>` : '<div class="directory-empty">V této třídě zatím nejsou žádní žáci.</div>'}`;
     detail.querySelector('.student-table-back').addEventListener('click', () => { detail.hidden = true; content.querySelectorAll('.student-class-tile').forEach(button => button.classList.remove('selected')); });
 
     const popover = $('#student-rule-popover');
-    detail.querySelectorAll('.student-rule-picker').forEach(picker => picker.addEventListener('click', event => {
+    detail.querySelectorAll('.student-rule-picker:not(.student-restriction-picker)').forEach(picker => picker.addEventListener('click', event => {
       event.stopPropagation();
       const currentId = picker.dataset.studentId;
       const eligible = room.students.filter(other => other.id !== currentId);
@@ -156,16 +158,26 @@ async function renderStudents() {
       positionPickerPopover(restrictionPopover, picker);
 
       restrictionPopover.querySelectorAll('input').forEach(input => input.addEventListener('change', async () => {
-        input.disabled = true;
-        const next = new Set(selected);
-        if (input.checked) next.add(input.value); else next.delete(input.value);
-        const { error } = await supabase.from('students').update({ seating_restrictions: [...next] }).eq('id', currentId);
-        input.disabled = false;
-        if (error) { input.checked = !input.checked; showToast(error.message, true); return; }
-        restrictionMap.set(currentId, next);
-        const labels = seatingRestrictionOptions.filter(option => next.has(option.value)).map(option => option.label);
-        picker.querySelector('.student-rule-value').textContent = labels.length ? labels.join(', ') : 'Vybrat omezení';
-        showToast('Omezení bylo uloženo.');
+        const inputs = [...restrictionPopover.querySelectorAll('input')];
+        const next = input.checked ? [input.value] : [];
+        inputs.forEach(option => { option.checked = next.includes(option.value); });
+        const controls = [...content.querySelectorAll('button'), ...restrictionPopover.querySelectorAll('input')];
+        controls.forEach(control => { control.disabled = true; });
+        try {
+          const { error } = await supabase.from('students').update({ seating_restrictions: next }).eq('id', currentId);
+          if (error) throw error;
+          selected.clear();
+          next.forEach(value => selected.add(value));
+          room.students.find(student => student.id === currentId).seating_restrictions = next;
+          const labels = seatingRestrictionOptions.filter(option => selected.has(option.value)).map(option => option.label);
+          picker.querySelector('.student-rule-value').textContent = labels.length ? labels.join(', ') : 'Vybrat omezení';
+          showToast('Omezení bylo uloženo.');
+        } catch (error) {
+          inputs.forEach(option => { option.checked = selected.has(option.value); });
+          showToast(error.message || 'Omezení se nepodařilo uložit.', true);
+        } finally {
+          controls.forEach(control => { control.disabled = false; });
+        }
       }));
       restrictionPopover.querySelector('.student-rule-done').addEventListener('click', () => { restrictionPopover.hidden = true; });
     }));
