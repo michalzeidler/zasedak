@@ -18,7 +18,6 @@
 .student-color-picker:focus-visible{outline:3px solid #a9cbb5;outline-offset:2px}
 .student-color-picker:disabled{cursor:not-allowed;opacity:.65}
 .student-color-swatch{display:inline-block;flex:none;width:18px;height:18px;border:1px solid #bdc9bd;border-radius:50%;background:var(--student-color,#fff)}
-.student-color-chevron{color:#69736e}
 .room-actions{display:flex;justify-content:flex-end;padding:11px 18px}
 .room-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none}
 .room-actions svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
