@@ -15,7 +15,10 @@ create table if not exists public.students (
   class_id uuid not null references public.classes(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 80),
   seat_index integer check (seat_index is null or seat_index >= 0),
-  sort_order integer not null default 0
+  sort_order integer not null default 0,
+  seating_restrictions text[] not null default '{}',
+  constraint students_seating_restrictions_valid
+    check (seating_restrictions <@ array['first_row', 'first_three_rows']::text[])
 );
 
 create table if not exists public.student_seating_exclusions (
