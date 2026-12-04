@@ -277,7 +277,7 @@ function renderSeats() {
       const left = state.teacherPrint ? 100 - position.x : position.x;
       const top = state.teacherPrint ? 100 - position.y : position.y;
       const rotation = layoutDesk.rotation + (state.teacherPrint ? 180 : 0);
-      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${left}%;top:${top}%;width:${position.width}%;--desk-rotation:${rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${left}%;top:${top}%;width:${position.width}%;--desk-rotation:${rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
     }
     return `<div class="desk"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
   };

@@ -143,6 +143,7 @@ test('custom layout canvas fits the desks and uses regular grid desk width', asy
   assert.ok(Math.abs(grid.style['--layout-ratio'] - 3.2) < 0.001);
   assert.match(grid.innerHTML, /width:100%/);
   assert.doesNotMatch(grid.innerHTML, /print-desk-width/);
+  assert.equal((grid.innerHTML.match(/class="desk-leg"/g) || []).length, 1);
 });
 
 test('teacher print preview puts the first row next to the board', async () => {
