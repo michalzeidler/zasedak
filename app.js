@@ -12,10 +12,6 @@ function setSaving(value) { state.saving = value; const el = $('#save-status'); 
 function errorMessage(error) { return error?.message || 'Operaci se nepodařilo dokončit. Zkuste to znovu.'; }
 function deskCount() { const layout = state.activeClass.layout; return Array.isArray(layout) ? layout.filter(Boolean).length : state.activeClass.rows * state.activeClass.desksPerRow; }
 function capacity() { return deskCount() * 2; }
-function printDeskWidth(layout, count) {
-  const fittedColumns = Math.ceil(Math.sqrt(count / 1.46));
-  return Math.min(45, Math.max(100 / state.activeClass.desksPerRow, 100 / fittedColumns));
-}
 function seated() { return state.activeClass.students.filter(s => s.seatIndex !== null && s.seatIndex !== undefined && (!Array.isArray(state.activeClass.layout) || state.activeClass.layout[Math.floor(s.seatIndex / 2)])); }
 function seatingWarning(student, room = state.activeClass) {
   if (student.seatIndex === null || student.seatIndex === undefined) return '';
@@ -185,11 +181,13 @@ function renderSeats() {
     fittedLayout = fitLayoutToBounds(state.activeClass.layout, state.activeClass.rows, state.activeClass.desksPerRow);
     grid.style.width = `${fittedLayout.widthRatio * 100}%`;
     grid.style.aspectRatio = `${fittedLayout.widthRatio} / ${fittedLayout.heightRatio}`;
+    grid.style.setProperty('--layout-ratio', fittedLayout.aspectRatio);
     grid.style.height = 'auto';
     grid.style.marginInline = 'auto';
   } else {
     grid.style.width = '';
     grid.style.aspectRatio = '';
+    grid.style.removeProperty('--layout-ratio');
     grid.style.height = '';
     grid.style.marginInline = '';
   }
@@ -205,7 +203,7 @@ function renderSeats() {
     }).join('');
     if (layoutDesk) {
       const position = fittedLayout.positions.find(item => item.index === deskIndex);
-      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;--print-desk-width:${printDeskWidth(fittedLayout, deskCount())}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
     }
     return `<div class="desk"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
   };

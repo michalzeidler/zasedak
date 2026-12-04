@@ -11,7 +11,7 @@ function createApp(helpers = {}) {
       hidden: false,
       innerHTML: '',
       listeners: {},
-      style: { setProperty() {} },
+      style: { setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } },
       classList: { add() {}, remove() {}, toggle() {} },
       addEventListener(type, listener) { this.listeners[type] = listener; },
       querySelectorAll() { return []; }
@@ -109,7 +109,9 @@ test('custom layout canvas fits the desks and uses regular grid desk width', asy
   const grid = element('#desk-grid');
   assert.match(grid.style.width, /^33\.3/);
   assert.match(grid.style.aspectRatio, /^0\.333/);
-  assert.match(grid.innerHTML, /width:100%;--print-desk-width:45%/);
+  assert.ok(Math.abs(grid.style['--layout-ratio'] - 3.2) < 0.001);
+  assert.match(grid.innerHTML, /width:100%/);
+  assert.doesNotMatch(grid.innerHTML, /print-desk-width/);
 });
 
 test('rendering marks only incorrectly seated students and describes the warning', () => {

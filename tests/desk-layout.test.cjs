@@ -53,6 +53,7 @@ test('the main seating page loads absolute-positioning styles for saved layouts'
   assert.match(css, /\.layout-desk\{[^}]*position:absolute/);
   assert.match(css, /rotate\(var\(--desk-rotation,0deg\)\)/);
   const printCss = fs.readFileSync(path.join(root, 'print.css'), 'utf8');
-  assert.match(printCss, /\.desk-grid\.layout-canvas\s*\{[^}]*height:\s*180mm/);
-  assert.match(printCss, /width:\s*var\(--print-desk-width\)\s*!important/);
+  assert.match(printCss, /width:\s*min\(100%,\s*calc\(165mm\s*\*\s*var\(--layout-ratio\)\)\)\s*!important/);
+  assert.match(printCss, /aspect-ratio:\s*var\(--layout-ratio\)\s*!important/);
+  assert.doesNotMatch(printCss, /print-desk-width/);
 });
