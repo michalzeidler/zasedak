@@ -198,13 +198,16 @@ function renderSeats() {
   warningPanel.innerHTML = warnings.map(({ student, message }) => `<div><strong>${esc(student.name)}</strong>: ${esc(message)}</div>`).join('');
   const deskMarkup = (deskIndex, layoutDesk = null) => {
     const seats = [0,1].map(side => {
-      const index = deskIndex * 2 + side, student = bySeat.get(index), selected = student && state.selectedId === student.id, warning = student ? seatingWarning(student) : '';
+      const actualSide = state.teacherPrint ? 1 - side : side;
+      const index = deskIndex * 2 + actualSide, student = bySeat.get(index), selected = student && state.selectedId === student.id, warning = student ? seatingWarning(student) : '';
       return `<button class="seat ${student?'occupied':'empty'} ${selected?'selected':''} ${warning?'seat-warning':''}" data-seat="${index}" data-student="${student?.id||''}" ${student?`draggable="true" data-student-color="${esc(student.color || '')}"`:''} aria-label="${student?esc(`${student.name}${warning ? `. ${warning}` : ''}`):'Volné místo'}"${warning?` title="${esc(warning)}"`:''}>${student?`<span class="seat-name">${esc(student.name)}</span>${warning?'<span class="seat-warning-icon" aria-hidden="true">!</span>':''}`:'<span class="seat-plus">＋</span>'}</button>`;
     }).join('');
     if (layoutDesk) {
       const position = fittedLayout.positions.find(item => item.index === deskIndex);
+      const left = state.teacherPrint ? 100 - position.x : position.x;
       const top = state.teacherPrint ? 100 - position.y : position.y;
-      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${top}%;width:${position.width}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+      const rotation = layoutDesk.rotation + (state.teacherPrint ? 180 : 0);
+      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${left}%;top:${top}%;width:${position.width}%;--desk-rotation:${rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
     }
     return `<div class="desk"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
   };
@@ -214,7 +217,10 @@ function renderSeats() {
     for (let row = 0; row < state.activeClass.rows; row++) {
       const actualRow = state.teacherPrint ? state.activeClass.rows - row - 1 : row;
       html += `<div class="desk-row" aria-label="Řada ${actualRow + 1}">`;
-      for (let desk = 0; desk < state.activeClass.desksPerRow; desk++) html += deskMarkup(actualRow * state.activeClass.desksPerRow + desk);
+      for (let column = 0; column < state.activeClass.desksPerRow; column++) {
+        const actualColumn = state.teacherPrint ? state.activeClass.desksPerRow - column - 1 : column;
+        html += deskMarkup(actualRow * state.activeClass.desksPerRow + actualColumn);
+      }
       html += '</div>';
     }
   }

@@ -122,17 +122,19 @@ test('teacher print preview puts the first row next to the board', async () => {
   const { fitLayoutToBounds } = await import('../desk-layout.mjs');
   const { context, element } = createApp({ fitLayoutToBounds });
   vm.runInContext(`
-    state.activeClass = { rows:3, desksPerRow:1, students:[] };
+    state.activeClass = { rows:3, desksPerRow:2, students:[] };
     state.teacherPrint = true;
     renderSeats();
   `, context);
 
   const grid = element('#desk-grid').innerHTML;
   assert.ok(grid.indexOf('aria-label="Řada 3"') < grid.indexOf('aria-label="Řada 1"'));
-  assert.ok(grid.indexOf('data-seat="4"') < grid.indexOf('data-seat="0"'));
+  assert.ok(grid.indexOf('data-seat="11"') < grid.indexOf('data-seat="8"'));
+  assert.ok(grid.indexOf('data-seat="8"') < grid.indexOf('data-seat="5"'));
+  assert.ok(grid.indexOf('data-seat="5"') < grid.indexOf('data-seat="4"'));
 });
 
-test('teacher print preview vertically mirrors custom layouts without changing stored positions', async () => {
+test('teacher print preview rotates custom layouts 180 degrees without changing stored positions', async () => {
   const { fitLayoutToBounds } = await import('../desk-layout.mjs');
   const { context, element } = createApp({ fitLayoutToBounds });
   vm.runInContext(`
@@ -140,8 +142,8 @@ test('teacher print preview vertically mirrors custom layouts without changing s
       rows:5,
       desksPerRow:3,
       layout:[
-        { id:'desk-top', x:.5, y:.1, rotation:0 },
-        { id:'desk-bottom', x:.5, y:.9, rotation:0 }
+        { id:'desk-top-right', x:.8, y:.1, rotation:90 },
+        { id:'desk-bottom-left', x:.2, y:.9, rotation:0 }
       ],
       students:[]
     };
@@ -150,10 +152,15 @@ test('teacher print preview vertically mirrors custom layouts without changing s
   `, context);
 
   const grid = element('#desk-grid').innerHTML;
-  const topDesk = Number(grid.match(/data-desk-id="desk-top"[^>]*top:([\d.]+)%/)[1]);
-  const bottomDesk = Number(grid.match(/data-desk-id="desk-bottom"[^>]*top:([\d.]+)%/)[1]);
-  assert.ok(topDesk > 95);
-  assert.ok(bottomDesk < 5);
+  const topRight = grid.match(/data-desk-id="desk-top-right"[^>]*style="left:([\d.]+)%;top:([\d.]+)%[^"]*--desk-rotation:([\d.]+)deg/);
+  const bottomLeft = grid.match(/data-desk-id="desk-bottom-left"[^>]*style="left:([\d.]+)%;top:([\d.]+)%[^"]*--desk-rotation:([\d.]+)deg/);
+  assert.ok(Number(topRight[1]) < 7);
+  assert.ok(Number(topRight[2]) > 89);
+  assert.equal(Number(topRight[3]), 270);
+  assert.ok(Number(bottomLeft[1]) > 79);
+  assert.ok(Number(bottomLeft[2]) < 4);
+  assert.equal(Number(bottomLeft[3]), 180);
+  assert.equal(vm.runInContext('state.activeClass.layout[0].x', context), 0.8);
   assert.equal(vm.runInContext('state.activeClass.layout[0].y', context), 0.1);
 });
 
