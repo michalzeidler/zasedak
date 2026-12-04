@@ -58,10 +58,13 @@ test('rendering marks only incorrectly seated students and describes the warning
       { id: 'd', name: 'Dana', seatIndex: null, seatingRestrictions: ['first_row'] }
     ] };
     renderSeats();
+    renderStudentList();
   `, context);
   const grid = element('#desk-grid').innerHTML;
   const panel = element('#seating-warnings');
   assert.equal((grid.match(/class="seat-warning-icon"/g) || []).length, 2);
+  assert.doesNotMatch(grid, /student-avatar|--student-color/);
+  assert.doesNotMatch(element('#student-list').innerHTML, /student-avatar|--student-color/);
   assert.match(grid, /aria-label="Anna &lt;Test&gt;\. Má sedět v 1\. řadě u tabule\."/);
   assert.match(panel.innerHTML, /Anna &lt;Test&gt;/);
   assert.match(panel.innerHTML, /Cyril/);
