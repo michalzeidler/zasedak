@@ -2,6 +2,7 @@
 .seating-warnings{margin:0 18px 12px;padding:10px 12px;border:1px solid #eac78b;border-radius:8px;background:#fff8e9;color:#754d10;font-size:12px;line-height:1.6}
 .seat.occupied.seat-warning{position:relative;border-color:#c47d16}
 .seat-warning-icon{position:absolute;top:-6px;right:-5px;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#a95700;color:#fff;font:700 11px/1 var(--font);z-index:1}
+.desk-seats .seat-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
 .desk-seats .seat.occupied:not(.drag-over){background:var(--student-color,#fff);color:#37433a}
 .seat.occupied:not(.seat-warning):not(:hover):not(.drag-over){border-color:#d9e2d9}
 .room-legend .legend-occupied{background:#fff;border:1px solid #d9e2d9}
