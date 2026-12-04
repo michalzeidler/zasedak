@@ -10,3 +10,5 @@ Panel je dostupný na `https://michalzeidler.github.io/zasedak/admin/` po přihl
 4. Zveřejněte GitHub Pages z větve obsahující soubory `admin/`, `reset-password/` a Edge Function. Edge Function se nenasazuje automaticky pouhým propojením GitHub repozitáře; nasazení proveďte přes Supabase CLI/Dashboard.
 
 Panel umožňuje přehled účtů a tříd, pozvánky, změnu role, smazání třídy a odeslání bezpečného odkazu pro změnu hesla. Heslo se nikdy nezobrazuje ani nenastavuje administrátorem přímo.
+
+Stránka Šablony (`/sablony/`) je zatím prázdná a její obsah i odkaz v nabídce se zobrazují pouze po ověření role administrátora. GitHub Pages však poskytuje statické soubory veřejně; případná budoucí data a operace šablon musí být navíc chráněny na serveru pomocí RLS nebo administrátorské Edge Function.

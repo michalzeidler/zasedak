@@ -63,7 +63,7 @@ export function addAccountMenu(client = supabase) {
   panel.id = 'user-menu-panel';
   panel.setAttribute('aria-label', 'Uživatelské menu');
   panel.hidden = true;
-  panel.innerHTML = `<button type="button" class="user-menu-action" data-open-account>Můj účet</button><a class="user-menu-link" href="${appBase}">Zasedáky</a><a class="user-menu-link" href="${appBase}seznamy/">Seznam žáků</a><a class="user-menu-link" href="${appBase}ucebny/">Učebny</a><a class="user-menu-link" href="${appBase}admin/" data-admin-link hidden>Admin</a><span class="user-menu-separator" aria-hidden="true"></span><button type="button" class="user-menu-action user-menu-action-danger" data-sign-out>Odhlásit se</button>`;
+  panel.innerHTML = `<button type="button" class="user-menu-action" data-open-account>Můj účet</button><a class="user-menu-link" href="${appBase}">Zasedáky</a><a class="user-menu-link" href="${appBase}seznamy/">Seznam žáků</a><a class="user-menu-link" href="${appBase}ucebny/">Učebny</a><a class="user-menu-link" href="${appBase}sablony/" data-admin-link hidden>Šablony</a><a class="user-menu-link" href="${appBase}admin/" data-admin-link hidden>Admin</a><span class="user-menu-separator" aria-hidden="true"></span><button type="button" class="user-menu-action user-menu-action-danger" data-sign-out>Odhlásit se</button>`;
   wrapper.append(trigger, panel);
   host.append(wrapper);
 
@@ -73,9 +73,9 @@ export function addAccountMenu(client = supabase) {
   dialog.innerHTML = '<form class="account-dialog-content" id="account-form"><h2 id="account-dialog-title">Můj účet</h2><p id="account-email"></p><label for="account-password">Nové heslo</label><input id="account-password" type="password" minlength="8" autocomplete="new-password" required placeholder="Alespoň 8 znaků"><div class="account-dialog-actions"><button type="button" data-close-account>Zavřít</button><button type="submit">Změnit heslo</button></div></form>';
   document.body.append(dialog);
 
-  const adminLink = panel.querySelector('[data-admin-link]');
+  const adminLinks = panel.querySelectorAll('[data-admin-link]');
   client.from('profiles').select('role').maybeSingle().then(({ data, error }) => {
-    adminLink.hidden = Boolean(error) || data?.role !== 'admin';
+    adminLinks.forEach(link => { link.hidden = Boolean(error) || data?.role !== 'admin'; });
   });
 
   function closeMenu() {

@@ -68,7 +68,7 @@ function addMenu() {
   const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'user-menu-trigger'; trigger.setAttribute('aria-expanded', 'false'); trigger.append(email);
   const panel = document.createElement('nav'); panel.className = 'user-menu-panel'; panel.hidden = true;
   const base = `${window.location.origin}/zasedak/`;
-  panel.innerHTML = `<a class="user-menu-link" href="${base}">Zasedáky</a><a class="user-menu-link" href="${base}seznamy/">Seznam žáků</a><a class="user-menu-link" href="${base}ucebny/">Učebny</a><a class="user-menu-link" href="${base}admin/" data-admin-link hidden>Admin</a><button type="button" class="user-menu-action" data-sign-out>Odhlásit se</button>`;
+  panel.innerHTML = `<a class="user-menu-link" href="${base}">Zasedáky</a><a class="user-menu-link" href="${base}seznamy/">Seznam žáků</a><a class="user-menu-link" href="${base}ucebny/">Učebny</a><a class="user-menu-link" href="${base}sablony/" data-admin-link hidden>Šablony</a><a class="user-menu-link" href="${base}admin/" data-admin-link hidden>Admin</a><button type="button" class="user-menu-action" data-sign-out>Odhlásit se</button>`;
   wrapper.append(trigger, panel); host.append(wrapper);
   trigger.addEventListener('click', () => { const open = trigger.getAttribute('aria-expanded') === 'true'; trigger.setAttribute('aria-expanded', String(!open)); panel.hidden = open; });
   document.addEventListener('click', event => { if (!wrapper.contains(event.target)) { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); } });
@@ -79,8 +79,7 @@ function addMenu() {
     }
   });
   supabase.from('profiles').select('role').maybeSingle().then(({ data, error }) => {
-    const admin = panel.querySelector('[data-admin-link]');
-    if (admin) admin.hidden = Boolean(error) || data?.role !== 'admin';
+    panel.querySelectorAll('[data-admin-link]').forEach(link => { link.hidden = Boolean(error) || data?.role !== 'admin'; });
   });
 }
 
@@ -91,7 +90,22 @@ async function init() {
   const email = $('#user-email');
   if (email) email.textContent = sessionData.session.user.email || '';
   addMenu();
-  if (page === 'students') await renderStudents(); else await renderClassrooms();
+  if (page === 'templates') {
+    let accessRevoked = false;
+    const userId = sessionData.session.user.id;
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== userId)) {
+        accessRevoked = true;
+        $('#templates-content').hidden = true;
+        window.location.replace('../');
+      }
+    });
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (accessRevoked) return;
+    if (profileError) throw profileError;
+    if (profile?.role !== 'admin') { showError('Tato stránka je přístupná pouze administrátorům.'); return; }
+    $('#templates-content').hidden = false;
+  } else if (page === 'students') await renderStudents(); else await renderClassrooms();
   if (status && !status.classList.contains('error')) status.textContent = '';
 }
 
