@@ -5,7 +5,7 @@ const SUPABASE_URL = 'https://jukkbhcgriohapmlmdfo.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = selector => document.querySelector(selector);
-const state = { classes: [], activeClass: null, selectedId: null, selectedDeskId: null, layoutEditing: false, teacherPrint: false, isSignUp: false, saving: false, toastTimer: null };
+const state = { classes: [], activeClass: null, userId: null, draggedClassId: null, selectedId: null, selectedDeskId: null, layoutEditing: false, teacherPrint: false, isSignUp: false, saving: false, toastTimer: null };
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 function toast(message, error = false) { const el = $('#toast'); el.textContent = message; el.classList.toggle('error', error); el.classList.add('visible'); clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => el.classList.remove('visible'), 3200); }
 function setSaving(value) { state.saving = value; const el = $('#save-status'); el.classList.toggle('is-saving', value); el.innerHTML = `<i></i> ${value ? 'Ukládám…' : 'Uloženo'}`; }
@@ -58,10 +58,11 @@ $('#auth-form').addEventListener('submit', async event => {
 $('#sign-out').addEventListener('click', async () => { const { error } = await supabase.auth.signOut(); if (error) toast(error.message, true); });
 supabase.auth.onAuthStateChange((_event, session) => {
   if (session?.user) showApp(session.user);
-  else { $('#app-view').hidden = true; $('#auth-view').hidden = false; state.activeClass = null; state.classes = []; state.layoutEditing = false; }
+  else { $('#app-view').hidden = true; $('#auth-view').hidden = false; state.activeClass = null; state.classes = []; state.userId = null; state.layoutEditing = false; }
 });
 
 async function showApp(user) {
+  state.userId = user.id;
   $('#auth-view').hidden = true; $('#app-view').hidden = false; $('#user-email').textContent = user.email || '';
   try {
     await loadClasses();
@@ -82,8 +83,45 @@ async function loadClasses() {
   if (studentError) throw studentError;
   const counts = new Map();
   for (const student of students || []) counts.set(student.class_id, (counts.get(student.class_id) || 0) + 1);
-  state.classes = (classes || []).map(c => ({ id:c.id, name:c.name, rows:c.rows, desksPerRow:c.desks_per_row, studentCount:counts.get(c.id) || 0 }));
+  const loadedClasses = (classes || []).map(c => ({ id:c.id, name:c.name, rows:c.rows, desksPerRow:c.desks_per_row, studentCount:counts.get(c.id) || 0 }));
+  state.classes = applyClassOrder(loadedClasses, readClassOrder());
   renderClasses();
+}
+function classOrderKey() { return `zasedak.classOrder.${state.userId}`; }
+function applyClassOrder(classes, order) {
+  const classById = new Map(classes.map(room => [room.id, room]));
+  const orderedIds = new Set();
+  const ordered = [];
+  for (const id of order) {
+    const room = classById.get(id);
+    if (room && !orderedIds.has(id)) {
+      ordered.push(room);
+      orderedIds.add(id);
+    }
+  }
+  return [...ordered, ...classes.filter(room => !orderedIds.has(room.id))];
+}
+function readClassOrder() {
+  const stored = localStorage.getItem(classOrderKey());
+  if (!stored) return [];
+  let saved;
+  try { saved = JSON.parse(stored); } catch { return []; }
+  return Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
+}
+function reorderClasses(sourceId, targetId, insertAfter = false) {
+  if (!sourceId || !targetId || sourceId === targetId) return;
+  const sourceIndex = state.classes.findIndex(room => room.id === sourceId);
+  if (sourceIndex < 0 || !state.classes.some(room => room.id === targetId)) return;
+  const [moved] = state.classes.splice(sourceIndex, 1);
+  const targetIndex = state.classes.findIndex(room => room.id === targetId);
+  if (targetIndex < 0) return;
+  state.classes.splice(targetIndex + Number(insertAfter), 0, moved);
+  renderClasses();
+  try {
+    localStorage.setItem(classOrderKey(), JSON.stringify(state.classes.map(room => room.id)));
+  } catch (error) {
+    toast(`Pořadí tříd se nepodařilo uložit: ${errorMessage(error)}`, true);
+  }
 }
 async function loadClass(id) {
   const { data: room, error } = await supabase.from('classes').select('id,name,rows,desks_per_row,room_layout').eq('id', id).single();
@@ -170,8 +208,40 @@ async function handleDeskEditorAction(action) {
 }
 function renderClasses() {
   if (!state.activeClass) return;
-  $('#class-list').innerHTML = state.classes.map(c => `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${c.id}"><span>▦</span><span class="class-item-name">${esc(c.name)}</span><small>${c.studentCount}</small></button>`).join('');
-  document.querySelectorAll('.class-item').forEach(button => button.addEventListener('click', () => loadClass(button.dataset.id).catch(e => toast(errorMessage(e), true))));
+  $('#class-list').innerHTML = state.classes.map(c => `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}"><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span><small>${c.studentCount}</small></button>`).join('');
+  document.querySelectorAll('.class-item').forEach(button => {
+    button.addEventListener('click', () => loadClass(button.dataset.id).catch(e => toast(errorMessage(e), true)));
+    const handle = button.querySelector('.class-item-drag-handle');
+    handle.addEventListener('dragstart', event => {
+      state.draggedClassId = button.dataset.id;
+      event.dataTransfer?.setData('text/plain', state.draggedClassId);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      button.classList.add('is-dragging');
+    });
+    handle.addEventListener('dragend', () => {
+      state.draggedClassId = null;
+      button.classList.remove('is-dragging');
+      document.querySelectorAll('.class-item.drop-target').forEach(item => item.classList.remove('drop-target'));
+    });
+    button.addEventListener('dragover', event => {
+      if (!state.draggedClassId || state.draggedClassId === button.dataset.id) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      button.classList.add('drop-target');
+    });
+    button.addEventListener('dragleave', event => {
+      if (!button.contains(event.relatedTarget)) button.classList.remove('drop-target');
+    });
+    button.addEventListener('drop', event => {
+      if (!state.draggedClassId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const sourceId = state.draggedClassId;
+      state.draggedClassId = null;
+      const bounds = button.getBoundingClientRect();
+      reorderClasses(sourceId, button.dataset.id, event.clientY >= bounds.top + bounds.height / 2);
+    });
+  });
 }
 function renderSeats() {
   const grid = $('#desk-grid'); grid.style.setProperty('--columns', state.activeClass.desksPerRow);

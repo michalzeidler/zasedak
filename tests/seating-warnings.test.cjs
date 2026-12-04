@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 function createApp(helpers = {}) {
   const elements = new Map();
+  const storedItems = new Map();
   const element = selector => {
     if (!elements.has(selector)) elements.set(selector, {
       hidden: false,
@@ -28,14 +29,40 @@ function createApp(helpers = {}) {
     printCalls: 0,
     createClient: () => ({ auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) } }),
     ...helpers,
-    localStorage: { setItem() {} },
+    localStorage: {
+      getItem(key) { return storedItems.get(key) || null; },
+      setItem(key, value) { storedItems.set(key, value); }
+    },
     setTimeout,
     clearTimeout
   });
   const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').replace(/^import .*;\s*/gm, '');
   vm.runInContext(source, context);
-  return { context, element };
+  return { context, element, storedItems };
 }
+
+test('class order is saved per user and reapplied without losing new classes', () => {
+  const { context, element, storedItems } = createApp();
+  vm.runInContext(`
+    state.userId = 'user-1';
+    state.activeClass = { id:'a' };
+    state.classes = [
+      { id:'a', name:'A' },
+      { id:'b', name:'B' },
+      { id:'c', name:'C' }
+    ];
+    reorderClasses('c', 'a');
+  `, context);
+
+  assert.deepEqual(Array.from(vm.runInContext('state.classes.map(room => room.id)', context)), ['c', 'a', 'b']);
+  assert.equal(storedItems.get('zasedak.classOrder.user-1'), '["c","a","b"]');
+  assert.equal(vm.runInContext('state.activeClass.id', context), 'a');
+  assert.deepEqual(
+    Array.from(vm.runInContext("applyClassOrder([{id:'a'},{id:'b'},{id:'c'}], ['c','c','missing'])", context), room => room.id),
+    ['c', 'a', 'b']
+  );
+  assert.match(element('#class-list').innerHTML, /class-item-drag-handle" draggable="true"/);
+});
 
 test('warnings use rows from the board and ignore unseated students', () => {
   const { context } = createApp();
