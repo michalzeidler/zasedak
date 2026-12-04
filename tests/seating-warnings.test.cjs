@@ -64,6 +64,34 @@ test('warnings use the actual custom desk position relative to the board', () =>
   assert.match(vm.runInContext('seatingWarning(student, room)', context), /1.–3\. řadě/);
 });
 
+test('seating warnings flag both students when an excluded pair shares a desk', () => {
+  const { context, element } = createApp();
+  vm.runInContext(`
+    state.activeClass = {
+      rows: 5,
+      desksPerRow: 2,
+      seatingExclusions: [{ student_id:'a', excluded_student_id:'b' }],
+      students: [
+        { id:'a', name:'Anna', seatIndex:0, seatingRestrictions:[] },
+        { id:'b', name:'Boris', seatIndex:1, seatingRestrictions:[] },
+        { id:'c', name:'Cyril', seatIndex:2, seatingRestrictions:[] }
+      ]
+    };
+  `, context);
+
+  assert.match(vm.runInContext('seatingWarning(state.activeClass.students[0])', context), /Nemá sedět s Boris/);
+  assert.match(vm.runInContext('seatingWarning(state.activeClass.students[1])', context), /Nemá sedět s Anna/);
+  assert.equal(vm.runInContext('seatingWarning(state.activeClass.students[2])', context), '');
+  vm.runInContext('renderSeats()', context);
+  assert.equal((element('#desk-grid').innerHTML.match(/class="seat-warning-icon"/g) || []).length, 2);
+  assert.match(element('#seating-warnings').innerHTML, /Anna.*Nemá sedět s Boris/);
+  assert.match(element('#seating-warnings').innerHTML, /Boris.*Nemá sedět s Anna/);
+
+  vm.runInContext('state.activeClass.students[1].seatIndex = 3; renderSeats()', context);
+  assert.equal(vm.runInContext('seatingWarning(state.activeClass.students[0])', context), '');
+  assert.equal(element('#seating-warnings').hidden, true);
+});
+
 test('rendering marks only incorrectly seated students and describes the warning', () => {
   const { context, element } = createApp();
   vm.runInContext(`

@@ -16,13 +16,23 @@ function seated() { return state.activeClass.students.filter(s => s.seatIndex !=
 function seatingWarning(student, room = state.activeClass) {
   if (student.seatIndex === null || student.seatIndex === undefined) return '';
   if (typeof room === 'number') room = { rows:5, desksPerRow:room, layout:null };
+  const messages = [];
   const desk = room?.layout?.[Math.floor(student.seatIndex / 2)];
   const row = desk
     ? Math.min(room.rows, Math.floor(desk.y * room.rows) + 1)
     : Math.floor(student.seatIndex / (room.desksPerRow * 2)) + 1;
-  if (student.seatingRestrictions.includes('first_row') && row > 1) return 'Má sedět v 1. řadě u tabule.';
-  if (student.seatingRestrictions.includes('first_three_rows') && row > 3) return 'Má sedět v 1.–3. řadě od tabule.';
-  return '';
+  if (student.seatingRestrictions?.includes('first_row') && row > 1) messages.push('Má sedět v 1. řadě u tabule.');
+  else if (student.seatingRestrictions?.includes('first_three_rows') && row > 3) messages.push('Má sedět v 1.–3. řadě od tabule.');
+  const deskIndex = Math.floor(student.seatIndex / 2);
+  const excludedClassmate = room?.students?.find(other => {
+    if (other.id === student.id || other.seatIndex === null || other.seatIndex === undefined || Math.floor(other.seatIndex / 2) !== deskIndex) return false;
+    return room.seatingExclusions?.some(rule =>
+      (rule.student_id === student.id && rule.excluded_student_id === other.id)
+      || (rule.student_id === other.id && rule.excluded_student_id === student.id)
+    );
+  });
+  if (excludedClassmate) messages.push(`Nemá sedět s ${excludedClassmate.name}.`);
+  return messages.join(' ');
 }
 
 $('#auth-toggle').addEventListener('click', () => {
@@ -80,7 +90,9 @@ async function loadClass(id) {
   if (error) throw error;
   const { data: students, error: studentError } = await supabase.from('students').select('*').eq('class_id', id).order('sort_order');
   if (studentError) throw studentError;
-  state.activeClass = { id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, layout:room.room_layout ? normalizeLayout(room.room_layout) : null, students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order, seatingRestrictions:s.seating_restrictions || [], color:s.color })) };
+  const { data: seatingExclusions, error: exclusionsError } = await supabase.from('student_seating_exclusions').select('student_id,excluded_student_id').eq('class_id', id);
+  if (exclusionsError) throw exclusionsError;
+  state.activeClass = { id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, layout:room.room_layout ? normalizeLayout(room.room_layout) : null, seatingExclusions:seatingExclusions || [], students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order, seatingRestrictions:s.seating_restrictions || [], color:s.color })) };
   state.selectedId = null; state.selectedDeskId = null; state.layoutEditing = false; localStorage.setItem('zasedak.activeClass', id); $('#student-names').value = state.activeClass.students.map(s => s.name).join('\n'); render();
   if ((students || []).some(student => !Object.hasOwn(student, 'color'))) toast('Barvy žáků nejsou dostupné. Nejprve spusťte migraci student_colors v Supabase.', true);
 }

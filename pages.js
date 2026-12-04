@@ -318,17 +318,24 @@ async function renderStudents() {
       positionPickerPopover(popover, picker);
 
       popover.querySelectorAll('input').forEach(input => input.addEventListener('change', async () => {
+        const checked = input.checked;
         input.disabled = true;
-        const result = input.checked
-          ? await supabase.from('student_seating_exclusions').upsert({ class_id:room.id, student_id:currentId, excluded_student_id:input.value }, { onConflict:'class_id,student_id,excluded_student_id' })
-          : await supabase.from('student_seating_exclusions').delete().eq('class_id', room.id).eq('student_id', currentId).eq('excluded_student_id', input.value);
-        input.disabled = false;
-        if (result.error) { input.checked = !input.checked; showToast(result.error.message, true); return; }
-        if (input.checked) selected.add(input.value); else selected.delete(input.value);
-        ruleMap.set(currentId, selected);
-        const names = eligible.filter(other => selected.has(other.id)).map(other => other.name);
-        picker.querySelector('.student-rule-value').textContent = names.length ? names.join(', ') : 'Vybrat žáky';
-        showToast('Pravidlo bylo uloženo.');
+        try {
+          const result = checked
+            ? await supabase.from('student_seating_exclusions').insert({ class_id:room.id, student_id:currentId, excluded_student_id:input.value })
+            : await supabase.from('student_seating_exclusions').delete().eq('class_id', room.id).eq('student_id', currentId).eq('excluded_student_id', input.value);
+          if (result.error) throw result.error;
+          if (checked) selected.add(input.value); else selected.delete(input.value);
+          ruleMap.set(currentId, selected);
+          const names = eligible.filter(other => selected.has(other.id)).map(other => other.name);
+          picker.querySelector('.student-rule-value').textContent = names.length ? names.join(', ') : 'Vybrat žáky';
+          showToast('Pravidlo bylo uloženo.');
+        } catch (error) {
+          input.checked = !checked;
+          showToast(error.message || 'Pravidlo se nepodařilo uložit.', true);
+        } finally {
+          input.disabled = false;
+        }
       }));
       popover.querySelector('.student-rule-done').addEventListener('click', () => { popover.hidden = true; });
     }));
