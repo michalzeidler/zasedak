@@ -26,6 +26,24 @@ test('desk positions stay snapped within the classroom canvas', async () => {
   assert.equal(added.rotation, 0);
 });
 
+test('fitted layout scales the canvas to occupied desk bounds but keeps desk size', async () => {
+  helpers ||= await import('../desk-layout.mjs');
+  const single = helpers.fitLayoutToBounds([{ id:'one', x:0.5, y:0.5, rotation:0 }], 5, 3);
+  assert.ok(single.widthRatio < 0.34 && single.widthRatio > 0.33);
+  assert.equal(single.positions[0].width, 100);
+  assert.equal(single.positions[0].x, 50);
+  assert.equal(single.positions[0].y, 50);
+
+  const full = helpers.fitLayoutToBounds(helpers.createGridLayout(5, 3), 5, 3);
+  assert.equal(full.positions.length, 15);
+  assert.ok(full.widthRatio > single.widthRatio);
+  assert.ok(Math.abs(full.positions[0].width - 100 / 3) < 0.001);
+
+  const rotated = helpers.fitLayoutToBounds([{ id:'turned', x:.5, y:.5, rotation:90 }], 5, 3);
+  assert.ok(rotated.heightRatio > rotated.widthRatio);
+  assert.ok(rotated.positions[0].width > 300);
+});
+
 test('the main seating page loads absolute-positioning styles for saved layouts', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -34,4 +52,7 @@ test('the main seating page loads absolute-positioning styles for saved layouts'
   assert.match(css, /\.desk-grid\.layout-canvas\{[^}]*position:relative/);
   assert.match(css, /\.layout-desk\{[^}]*position:absolute/);
   assert.match(css, /rotate\(var\(--desk-rotation,0deg\)\)/);
+  const printCss = fs.readFileSync(path.join(root, 'print.css'), 'utf8');
+  assert.match(printCss, /\.desk-grid\.layout-canvas\s*\{[^}]*height:\s*180mm/);
+  assert.match(printCss, /width:\s*var\(--print-desk-width\)\s*!important/);
 });

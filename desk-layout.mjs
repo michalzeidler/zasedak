@@ -25,6 +25,54 @@ export function normalizeLayout(layout) {
   });
 }
 
+export function fitLayoutToBounds(layout, rows, columns, deskAspectRatio = 3.2) {
+  const desks = layout
+    .map((desk, index) => desk ? { desk, index } : null)
+    .filter(Boolean);
+  if (!desks.length) {
+    return {
+      widthRatio:1,
+      heightRatio:rows / columns,
+      aspectRatio:columns / rows,
+      positions:[]
+    };
+  }
+
+  const deskWidth = 1 / columns;
+  const deskHeight = deskWidth / deskAspectRatio;
+  const verticalScale = rows / columns;
+  const extents = desks.map(({ desk }) => {
+    const rotated = desk.rotation % 180 !== 0;
+    return {
+      x:desk.x,
+      y:desk.y * verticalScale,
+      width:rotated ? deskHeight : deskWidth,
+      height:rotated ? deskWidth : deskHeight
+    };
+  });
+  const minX = Math.min(...extents.map(desk => desk.x - desk.width / 2));
+  const maxX = Math.max(...extents.map(desk => desk.x + desk.width / 2));
+  const minY = Math.min(...extents.map(desk => desk.y - desk.height / 2));
+  const maxY = Math.max(...extents.map(desk => desk.y + desk.height / 2));
+  const widthRatio = maxX - minX;
+  const heightRatio = maxY - minY;
+
+  return {
+    widthRatio,
+    heightRatio,
+    aspectRatio:widthRatio / heightRatio,
+    minX,
+    minY,
+    verticalScale,
+    positions:desks.map(({ desk, index }) => ({
+      index,
+      x:Number(((desk.x - minX) / widthRatio * 100).toFixed(4)),
+      y:Number(((desk.y * verticalScale - minY) / heightRatio * 100).toFixed(4)),
+      width:Number((deskWidth / widthRatio * 100).toFixed(4))
+    }))
+  };
+}
+
 export function findOpenDeskPosition(layout) {
   let best = { x:0.5, y:0.5, distance:-1 };
   for (let y = 0.1; y <= 0.9; y += 0.1) for (let x = 0.1; x <= 0.9; x += 0.1) {

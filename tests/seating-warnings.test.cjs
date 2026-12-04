@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function createApp() {
+function createApp(helpers = {}) {
   const elements = new Map();
   const element = selector => {
     if (!elements.has(selector)) elements.set(selector, {
@@ -23,6 +23,7 @@ function createApp() {
     window: { print() { context.printCalls++; } },
     printCalls: 0,
     createClient: () => ({ auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) } }),
+    ...helpers,
     localStorage: { setItem() {} },
     setTimeout,
     clearTimeout
@@ -90,6 +91,25 @@ test('seating warnings flag both students when an excluded pair shares a desk', 
   vm.runInContext('state.activeClass.students[1].seatIndex = 3; renderSeats()', context);
   assert.equal(vm.runInContext('seatingWarning(state.activeClass.students[0])', context), '');
   assert.equal(element('#seating-warnings').hidden, true);
+});
+
+test('custom layout canvas fits the desks and uses regular grid desk width', async () => {
+  const { fitLayoutToBounds } = await import('../desk-layout.mjs');
+  const { context, element } = createApp({ fitLayoutToBounds });
+  vm.runInContext(`
+    state.activeClass = {
+      rows:5,
+      desksPerRow:3,
+      layout:[{ id:'desk-one', x:.5, y:.5, rotation:0 }],
+      students:[]
+    };
+    renderSeats();
+  `, context);
+
+  const grid = element('#desk-grid');
+  assert.match(grid.style.width, /^33\.3/);
+  assert.match(grid.style.aspectRatio, /^0\.333/);
+  assert.match(grid.innerHTML, /width:100%;--print-desk-width:45%/);
 });
 
 test('rendering marks only incorrectly seated students and describes the warning', () => {

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { clampDeskPosition, createDeskId, createGridLayout, findOpenDeskPosition, normalizeLayout } from './desk-layout.mjs';
+import { clampDeskPosition, createDeskId, createGridLayout, findOpenDeskPosition, fitLayoutToBounds, normalizeLayout } from './desk-layout.mjs';
 
 const SUPABASE_URL = 'https://jukkbhcgriohapmlmdfo.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh';
@@ -12,6 +12,10 @@ function setSaving(value) { state.saving = value; const el = $('#save-status'); 
 function errorMessage(error) { return error?.message || 'Operaci se nepodařilo dokončit. Zkuste to znovu.'; }
 function deskCount() { const layout = state.activeClass.layout; return Array.isArray(layout) ? layout.filter(Boolean).length : state.activeClass.rows * state.activeClass.desksPerRow; }
 function capacity() { return deskCount() * 2; }
+function printDeskWidth(layout, count) {
+  const fittedColumns = Math.ceil(Math.sqrt(count / 1.46));
+  return Math.min(45, Math.max(100 / state.activeClass.desksPerRow, 100 / fittedColumns));
+}
 function seated() { return state.activeClass.students.filter(s => s.seatIndex !== null && s.seatIndex !== undefined && (!Array.isArray(state.activeClass.layout) || state.activeClass.layout[Math.floor(s.seatIndex / 2)])); }
 function seatingWarning(student, room = state.activeClass) {
   if (student.seatIndex === null || student.seatIndex === undefined) return '';
@@ -176,10 +180,19 @@ function renderClasses() {
 function renderSeats() {
   const grid = $('#desk-grid'); grid.style.setProperty('--columns', state.activeClass.desksPerRow);
   grid.classList.toggle('layout-canvas', Array.isArray(state.activeClass.layout));
+  let fittedLayout = null;
   if (Array.isArray(state.activeClass.layout)) {
-    grid.style.height = `${Math.max(360, Math.min(620, 520 * state.activeClass.rows / state.activeClass.desksPerRow))}px`;
-    grid.style.setProperty('--room-ratio', `${state.activeClass.desksPerRow} / ${state.activeClass.rows}`);
-  } else grid.style.height = '';
+    fittedLayout = fitLayoutToBounds(state.activeClass.layout, state.activeClass.rows, state.activeClass.desksPerRow);
+    grid.style.width = `${fittedLayout.widthRatio * 100}%`;
+    grid.style.aspectRatio = `${fittedLayout.widthRatio} / ${fittedLayout.heightRatio}`;
+    grid.style.height = 'auto';
+    grid.style.marginInline = 'auto';
+  } else {
+    grid.style.width = '';
+    grid.style.aspectRatio = '';
+    grid.style.height = '';
+    grid.style.marginInline = '';
+  }
   const inSeats = seated(), bySeat = new Map(inSeats.map(s => [s.seatIndex, s])); let html = '';
   const warnings = inSeats.map(student => ({ student, message:seatingWarning(student) })).filter(item => item.message);
   const warningPanel = $('#seating-warnings');
@@ -190,7 +203,10 @@ function renderSeats() {
       const index = deskIndex * 2 + side, student = bySeat.get(index), selected = student && state.selectedId === student.id, warning = student ? seatingWarning(student) : '';
       return `<button class="seat ${student?'occupied':'empty'} ${selected?'selected':''} ${warning?'seat-warning':''}" data-seat="${index}" data-student="${student?.id||''}" ${student?`draggable="true" data-student-color="${esc(student.color || '')}"`:''} aria-label="${student?esc(`${student.name}${warning ? `. ${warning}` : ''}`):'Volné místo'}"${warning?` title="${esc(warning)}"`:''}>${student?`<span class="seat-name">${esc(student.name)}</span>${warning?'<span class="seat-warning-icon" aria-hidden="true">!</span>':''}`:'<span class="seat-plus">＋</span>'}</button>`;
     }).join('');
-    if (layoutDesk) return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${layoutDesk.x * 100}%;top:${layoutDesk.y * 100}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+    if (layoutDesk) {
+      const position = fittedLayout.positions.find(item => item.index === deskIndex);
+      return `<div class="layout-desk ${state.layoutEditing ? 'is-editing' : ''} ${state.selectedDeskId === layoutDesk.id ? 'is-selected' : ''}" data-desk-id="${esc(layoutDesk.id)}" data-desk-index="${deskIndex}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;--print-desk-width:${printDeskWidth(fittedLayout, deskCount())}%;--desk-rotation:${layoutDesk.rotation}deg"><div class="desk-top"><div class="desk-seats">${seats}</div></div></div>`;
+    }
     return `<div class="desk"><div class="desk-top"><div class="desk-seats">${seats}</div></div><div class="desk-leg"></div></div>`;
   };
   if (Array.isArray(state.activeClass.layout)) {
@@ -217,10 +233,12 @@ function renderSeats() {
         const update = pointer => {
           const layout = state.activeClass.layout, desk = layout.find(item => item?.id === node.dataset.deskId);
           if (!desk) return;
-          desk.x = clampDeskPosition((pointer.clientX - offsetX - bounds.left) / bounds.width);
-          desk.y = clampDeskPosition((pointer.clientY - offsetY - bounds.top) / bounds.height);
-          node.style.left = `${desk.x * 100}%`;
-          node.style.top = `${desk.y * 100}%`;
+          const x = (pointer.clientX - offsetX - bounds.left) / bounds.width;
+          const y = (pointer.clientY - offsetY - bounds.top) / bounds.height;
+          desk.x = clampDeskPosition(fittedLayout.minX + x * fittedLayout.widthRatio);
+          desk.y = clampDeskPosition((fittedLayout.minY + y * fittedLayout.heightRatio) / fittedLayout.verticalScale);
+          node.style.left = `${x * 100}%`;
+          node.style.top = `${y * 100}%`;
         };
         node.addEventListener('pointermove', update);
         const finishDrag = async () => {

@@ -64,7 +64,20 @@ body {
 
 .desk-grid.layout-canvas {
   min-width: 0;
-  width: 100%;
+  width: 100% !important;
+  height: 180mm !important;
+  max-width: none;
+  margin: 0;
+  aspect-ratio: 1.46 !important;
+}
+
+.layout-desk {
+  width: var(--print-desk-width) !important;
+}
+
+.layout-desk .desk-top {
+  height: 15mm;
+  padding: 1mm;
 }
 
 .desk-row {

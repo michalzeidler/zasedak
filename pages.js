@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { clampDeskPosition, createDeskId, findOpenDeskPosition, normalizeLayout } from './desk-layout.mjs';
+import { clampDeskPosition, createDeskId, findOpenDeskPosition, fitLayoutToBounds, normalizeLayout } from './desk-layout.mjs';
 
 const supabase = createClient('https://jukkbhcgriohapmlmdfo.supabase.co', 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh');
 const $ = selector => document.querySelector(selector);
@@ -120,8 +120,21 @@ function renderTemplateEditor() {
   if (!templateEditor) return;
   const canvas = $('#template-canvas');
   const rows = Number($('#template-rows').value), columns = Number($('#template-columns').value);
-  canvas.style.height = `${Math.max(360, Math.min(620, 520 * rows / columns))}px`;
-  canvas.innerHTML = templateEditor.layout.some(Boolean) ? templateEditor.layout.map((desk,index) => desk ? `<button type="button" class="layout-desk is-editing ${templateEditor.selectedDeskId === desk.id ? 'is-selected' : ''}" data-template-desk="${esc(desk.id)}" style="left:${desk.x*100}%;top:${desk.y*100}%;--desk-rotation:${desk.rotation}deg" aria-label="Lavice ${index+1}, přetáhněte pro přesun"><span class="desk-top"><span class="desk-seats"><span class="template-seat"></span><span class="template-seat"></span></span></span><span class="template-desk-label">Lavice ${index+1}</span></button>` : '').join('') : '<p class="template-canvas-empty">Přidejte první lavici pomocí tlačítka nad plochou.</p>';
+  const fittedLayout = fitLayoutToBounds(templateEditor.layout, rows, columns);
+  if (templateEditor.layout.some(Boolean)) {
+    canvas.style.width = `${fittedLayout.widthRatio * 100}%`;
+    canvas.style.height = 'auto';
+    canvas.style.aspectRatio = `${fittedLayout.widthRatio} / ${fittedLayout.heightRatio}`;
+  } else {
+    canvas.style.width = '100%';
+    canvas.style.height = `${Math.max(360, Math.min(620, 520 * rows / columns))}px`;
+    canvas.style.aspectRatio = '';
+  }
+  canvas.innerHTML = templateEditor.layout.some(Boolean) ? templateEditor.layout.map((desk,index) => {
+    if (!desk) return '';
+    const position = fittedLayout.positions.find(item => item.index === index);
+    return `<button type="button" class="layout-desk is-editing ${templateEditor.selectedDeskId === desk.id ? 'is-selected' : ''}" data-template-desk="${esc(desk.id)}" data-template-index="${index}" style="left:${position.x}%;top:${position.y}%;width:${position.width}%;--desk-rotation:${desk.rotation}deg" aria-label="Lavice ${index+1}, přetáhněte pro přesun"><span class="desk-top"><span class="desk-seats"><span class="template-seat"></span><span class="template-seat"></span></span></span><span class="template-desk-label">Lavice ${index+1}</span></button>`;
+  }).join('') : '<p class="template-canvas-empty">Přidejte první lavici pomocí tlačítka nad plochou.</p>';
   canvas.querySelectorAll('[data-template-desk]').forEach(node => {
     node.addEventListener('click', event => { event.stopPropagation(); templateEditor.selectedDeskId = node.dataset.templateDesk; renderTemplateEditor(); });
     node.addEventListener('pointerdown', event => {
@@ -138,12 +151,19 @@ function renderTemplateEditor() {
       const update = pointer => {
         const desk = templateEditor.layout.find(item => item?.id === node.dataset.templateDesk);
         if (!desk) return;
-        desk.x = clampDeskPosition((pointer.clientX - offsetX - bounds.left) / bounds.width);
-        desk.y = clampDeskPosition((pointer.clientY - offsetY - bounds.top) / bounds.height);
-        node.style.left = `${desk.x*100}%`;
-        node.style.top = `${desk.y*100}%`;
+        const x = (pointer.clientX - offsetX - bounds.left) / bounds.width;
+        const y = (pointer.clientY - offsetY - bounds.top) / bounds.height;
+        desk.x = clampDeskPosition(fittedLayout.minX + x * fittedLayout.widthRatio);
+        desk.y = clampDeskPosition((fittedLayout.minY + y * fittedLayout.heightRatio) / fittedLayout.verticalScale);
+        node.style.left = `${x*100}%`;
+        node.style.top = `${y*100}%`;
       };
-      const finish = () => { node.removeEventListener('pointermove', update); node.removeEventListener('pointerup', finish); node.removeEventListener('pointercancel', finish); };
+      const finish = () => {
+        node.removeEventListener('pointermove', update);
+        node.removeEventListener('pointerup', finish);
+        node.removeEventListener('pointercancel', finish);
+        renderTemplateEditor();
+      };
       node.addEventListener('pointermove', update);
       node.addEventListener('pointerup', finish, { once:true });
       node.addEventListener('pointercancel', finish, { once:true });
