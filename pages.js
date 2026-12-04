@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { clampDeskPosition, createDeskId, findOpenDeskPosition, fitLayoutToBounds, normalizeLayout } from './desk-layout.mjs';
+import { clampDeskPosition, createDeskId, findOpenDeskPosition, fitLayoutToBounds, getPointerOffset, normalizeLayout, pointerToNormalizedPosition } from './desk-layout.mjs';
 
 const supabase = createClient('https://jukkbhcgriohapmlmdfo.supabase.co', 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh');
 const $ = selector => document.querySelector(selector);
@@ -144,15 +144,19 @@ function renderTemplateEditor() {
       node.classList.add('is-selected');
       $('#template-rotate').disabled = false;
       $('#template-remove').disabled = templateEditor.layout.filter(Boolean).length <= 1;
-      const bounds = canvas.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      const bounds = {
+        left:canvasRect.left + canvas.clientLeft,
+        top:canvasRect.top + canvas.clientTop,
+        width:canvas.clientWidth,
+        height:canvas.clientHeight
+      };
+      const offset = getPointerOffset(event.clientX, event.clientY, node.getBoundingClientRect());
       node.setPointerCapture(event.pointerId);
-      const offsetX = event.clientX - (bounds.left + node.offsetLeft + node.offsetWidth / 2);
-      const offsetY = event.clientY - (bounds.top + node.offsetTop + node.offsetHeight / 2);
       const update = pointer => {
         const desk = templateEditor.layout.find(item => item?.id === node.dataset.templateDesk);
         if (!desk) return;
-        const x = (pointer.clientX - offsetX - bounds.left) / bounds.width;
-        const y = (pointer.clientY - offsetY - bounds.top) / bounds.height;
+        const { x, y } = pointerToNormalizedPosition(pointer.clientX, pointer.clientY, offset, bounds);
         desk.x = clampDeskPosition(fittedLayout.minX + x * fittedLayout.widthRatio);
         desk.y = clampDeskPosition((fittedLayout.minY + y * fittedLayout.heightRatio) / fittedLayout.verticalScale);
         node.style.left = `${x*100}%`;

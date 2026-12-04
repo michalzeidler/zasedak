@@ -73,6 +73,20 @@ export function fitLayoutToBounds(layout, rows, columns, deskAspectRatio = 3.2) 
   };
 }
 
+export function getPointerOffset(clientX, clientY, elementRect) {
+  return {
+    x:clientX - (elementRect.left + elementRect.width / 2),
+    y:clientY - (elementRect.top + elementRect.height / 2)
+  };
+}
+
+export function pointerToNormalizedPosition(clientX, clientY, offset, bounds) {
+  return {
+    x:(clientX - offset.x - bounds.left) / bounds.width,
+    y:(clientY - offset.y - bounds.top) / bounds.height
+  };
+}
+
 export function findOpenDeskPosition(layout) {
   let best = { x:0.5, y:0.5, distance:-1 };
   for (let y = 0.1; y <= 0.9; y += 0.1) for (let x = 0.1; x <= 0.9; x += 0.1) {

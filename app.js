@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { clampDeskPosition, createDeskId, createGridLayout, findOpenDeskPosition, fitLayoutToBounds, normalizeLayout } from './desk-layout.mjs';
+import { clampDeskPosition, createDeskId, createGridLayout, findOpenDeskPosition, fitLayoutToBounds, getPointerOffset, normalizeLayout, pointerToNormalizedPosition } from './desk-layout.mjs';
 
 const SUPABASE_URL = 'https://jukkbhcgriohapmlmdfo.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh';
@@ -223,16 +223,20 @@ function renderSeats() {
         node.classList.add('is-selected');
         $('#desk-editor').querySelector('[data-layout-action="rotate"]').disabled = false;
         $('#desk-editor').querySelector('[data-layout-action="delete"]').disabled = false;
-        const bounds = grid.getBoundingClientRect();
+        const gridRect = grid.getBoundingClientRect();
+        const bounds = {
+          left:gridRect.left + grid.clientLeft,
+          top:gridRect.top + grid.clientTop,
+          width:grid.clientWidth,
+          height:grid.clientHeight
+        };
         const previousLayout = cloneLayout(state.activeClass.layout);
-        const offsetX = event.clientX - (bounds.left + node.offsetLeft + node.offsetWidth / 2);
-        const offsetY = event.clientY - (bounds.top + node.offsetTop + node.offsetHeight / 2);
+        const offset = getPointerOffset(event.clientX, event.clientY, node.getBoundingClientRect());
         node.setPointerCapture(event.pointerId);
         const update = pointer => {
           const layout = state.activeClass.layout, desk = layout.find(item => item?.id === node.dataset.deskId);
           if (!desk) return;
-          const x = (pointer.clientX - offsetX - bounds.left) / bounds.width;
-          const y = (pointer.clientY - offsetY - bounds.top) / bounds.height;
+          const { x, y } = pointerToNormalizedPosition(pointer.clientX, pointer.clientY, offset, bounds);
           desk.x = clampDeskPosition(fittedLayout.minX + x * fittedLayout.widthRatio);
           desk.y = clampDeskPosition((fittedLayout.minY + y * fittedLayout.heightRatio) / fittedLayout.verticalScale);
           node.style.left = `${x * 100}%`;

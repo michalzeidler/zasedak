@@ -26,6 +26,16 @@ test('desk positions stay snapped within the classroom canvas', async () => {
   assert.equal(added.rotation, 0);
 });
 
+test('dragging a desk preserves the cursor grab point, including transformed desk bounds', async () => {
+  helpers ||= await import('../desk-layout.mjs');
+  const rect = { left:100, top:200, width:120, height:60 };
+  const offset = helpers.getPointerOffset(125, 215, rect);
+  const bounds = { left:80, top:180, width:400, height:240 };
+
+  assert.deepEqual(helpers.pointerToNormalizedPosition(125, 215, offset, bounds), { x:0.2, y:0.20833333333333334 });
+  assert.deepEqual(helpers.pointerToNormalizedPosition(165, 235, offset, bounds), { x:0.3, y:0.2916666666666667 });
+});
+
 test('fitted layout scales the canvas to occupied desk bounds but keeps desk size', async () => {
   helpers ||= await import('../desk-layout.mjs');
   const single = helpers.fitLayoutToBounds([{ id:'one', x:0.5, y:0.5, rotation:0 }], 5, 3);
