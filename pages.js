@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { clampDeskPosition, createDeskId, findOpenDeskPosition, normalizeLayout } from './desk-layout.mjs';
 
 const supabase = createClient('https://jukkbhcgriohapmlmdfo.supabase.co', 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh');
 const $ = selector => document.querySelector(selector);
@@ -9,6 +10,9 @@ const seatingRestrictionOptions = [
   { value: 'first_row', label: '1. řada' },
   { value: 'first_three_rows', label: '1.–3. řada' }
 ];
+let templatesAccessRevoked = false;
+let templates = [];
+let templateEditor = null;
 const studentColorOptions = [
   { value: '', label: 'Bez barvy' },
   { value: 'red', label: 'Červená' },
@@ -57,6 +61,159 @@ function positionPickerPopover(popover, picker) {
   if (options) options.style.maxHeight = 'min(58vh, 480px)';
 }
 
+function templateValuesFromForm() {
+  const name = $('#template-name').value.trim();
+  const rows = Number($('#template-rows').value);
+  const desksPerRow = Number($('#template-columns').value);
+  if (!name || name.length > 80) throw new Error('Zadejte název šablony do 80 znaků.');
+  if (!templateEditor || !templateEditor.layout.some(Boolean)) throw new Error('Šablona musí obsahovat alespoň jednu lavici.');
+  return { name, rows, desks_per_row:desksPerRow, layout:templateEditor.layout.filter(Boolean) };
+}
+
+async function loadTemplates() {
+  const { data, error } = await supabase.from('seating_templates').select('id,name,rows,desks_per_row,layout,updated_at').order('name');
+  if (error) throw error;
+  templates = data || [];
+  renderTemplateLibrary();
+}
+
+function renderTemplateLibrary() {
+  const library = $('#template-library');
+  library.innerHTML = templates.length ? templates.map(template => `<details class="template-card"><summary><span>${esc(template.name)}</span><small>${template.desks_per_row} × ${template.rows} · ${normalizeLayout(template.layout).filter(Boolean).length} lavic</small></summary><div class="template-card-actions"><button type="button" class="button button-soft" data-template-edit="${esc(template.id)}">Upravit</button><button type="button" class="button button-danger" data-template-delete="${esc(template.id)}">Smazat</button></div><div class="template-mini-layout" style="--template-columns:${template.desks_per_row}">${normalizeLayout(template.layout).map((desk,index)=>desk?`<span aria-label="Lavice ${index+1}" style="left:${desk.x*100}%;top:${desk.y*100}%;--desk-rotation:${desk.rotation}deg"></span>`:'').join('')}</div></details>`).join('') : '<div class="directory-empty">Zatím zde nejsou žádné šablony. Vytvořte první tlačítkem „Nová šablona“.</div>';
+  library.querySelectorAll('[data-template-edit]').forEach(button => button.addEventListener('click', () => {
+    const template = templates.find(item => item.id === button.dataset.templateEdit);
+    if (template) openTemplateEditor(template);
+  }));
+  library.querySelectorAll('[data-template-delete]').forEach(button => button.addEventListener('click', async () => {
+    const template = templates.find(item => item.id === button.dataset.templateDelete);
+    if (!template || !window.confirm(`Smazat šablonu „${template.name}“? Již vytvořených tříd se změna nedotkne.`)) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await supabase.from('seating_templates').delete().eq('id', template.id).select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Šablonu se nepodařilo smazat.');
+      await loadTemplates();
+      showToast('Šablona byla smazána.');
+    } catch (error) { showToast(error.message || 'Šablonu se nepodařilo smazat.', true); button.disabled = false; }
+  }));
+}
+
+function openTemplateEditor(template = null) {
+  const rows = template?.rows || 5, columns = template?.desks_per_row || 3;
+  templateEditor = {
+    id:template?.id || null,
+    layout:template ? normalizeLayout(template.layout) : [],
+    selectedDeskId:null
+  };
+  $('#template-name').value = template?.name || '';
+  $('#template-rows').value = String(rows);
+  $('#template-columns').value = String(columns);
+  $('#template-editor-title').textContent = template ? `Upravit šablonu „${template.name}“` : 'Nová šablona';
+  $('#template-save').textContent = template ? 'Uložit změny šablony' : 'Uložit jako šablonu';
+  $('#template-editor').hidden = false;
+  renderTemplateEditor();
+  $('#template-editor').scrollIntoView({ behavior:'smooth', block:'start' });
+  $('#template-name').focus();
+}
+
+function renderTemplateEditor() {
+  if (!templateEditor) return;
+  const canvas = $('#template-canvas');
+  const rows = Number($('#template-rows').value), columns = Number($('#template-columns').value);
+  canvas.style.height = `${Math.max(360, Math.min(620, 520 * rows / columns))}px`;
+  canvas.innerHTML = templateEditor.layout.some(Boolean) ? templateEditor.layout.map((desk,index) => desk ? `<button type="button" class="layout-desk is-editing ${templateEditor.selectedDeskId === desk.id ? 'is-selected' : ''}" data-template-desk="${esc(desk.id)}" style="left:${desk.x*100}%;top:${desk.y*100}%;--desk-rotation:${desk.rotation}deg" aria-label="Lavice ${index+1}, přetáhněte pro přesun"><span class="desk-top"><span class="desk-seats"><span class="template-seat"></span><span class="template-seat"></span></span></span><span class="template-desk-label">Lavice ${index+1}</span></button>` : '').join('') : '<p class="template-canvas-empty">Přidejte první lavici pomocí tlačítka nad plochou.</p>';
+  canvas.querySelectorAll('[data-template-desk]').forEach(node => {
+    node.addEventListener('click', event => { event.stopPropagation(); templateEditor.selectedDeskId = node.dataset.templateDesk; renderTemplateEditor(); });
+    node.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      templateEditor.selectedDeskId = node.dataset.templateDesk;
+      node.classList.add('is-selected');
+      $('#template-rotate').disabled = false;
+      $('#template-remove').disabled = templateEditor.layout.filter(Boolean).length <= 1;
+      const bounds = canvas.getBoundingClientRect();
+      node.setPointerCapture(event.pointerId);
+      const offsetX = event.clientX - (bounds.left + node.offsetLeft + node.offsetWidth / 2);
+      const offsetY = event.clientY - (bounds.top + node.offsetTop + node.offsetHeight / 2);
+      const update = pointer => {
+        const desk = templateEditor.layout.find(item => item?.id === node.dataset.templateDesk);
+        if (!desk) return;
+        desk.x = clampDeskPosition((pointer.clientX - offsetX - bounds.left) / bounds.width);
+        desk.y = clampDeskPosition((pointer.clientY - offsetY - bounds.top) / bounds.height);
+        node.style.left = `${desk.x*100}%`;
+        node.style.top = `${desk.y*100}%`;
+      };
+      const finish = () => { node.removeEventListener('pointermove', update); node.removeEventListener('pointerup', finish); node.removeEventListener('pointercancel', finish); };
+      node.addEventListener('pointermove', update);
+      node.addEventListener('pointerup', finish, { once:true });
+      node.addEventListener('pointercancel', finish, { once:true });
+    });
+  });
+  $('#template-desk-count').textContent = `${templateEditor.layout.filter(Boolean).length} / 64 lavic`;
+  $('#template-rotate').disabled = !templateEditor.selectedDeskId;
+  $('#template-remove').disabled = !templateEditor.selectedDeskId;
+}
+
+async function renderTemplates() {
+  $('#templates-status').textContent = 'Načítám šablony…';
+  try {
+    await loadTemplates();
+    if (templatesAccessRevoked) return;
+    $('#templates-status').textContent = '';
+  } catch (error) {
+    $('#templates-status').textContent = `${error.message || 'Šablony se nepodařilo načíst.'} Zkontrolujte migraci seating_templates v Supabase.`;
+    $('#templates-status').classList.add('error');
+  }
+}
+
+function bindTemplateEditor() {
+  if (!$('#template-form')) return;
+  $('#new-template').addEventListener('click', () => openTemplateEditor());
+  $('#cancel-template-edit').addEventListener('click', () => { templateEditor = null; $('#template-editor').hidden = true; });
+  $('#template-rows').addEventListener('change', renderTemplateEditor);
+  $('#template-columns').addEventListener('change', renderTemplateEditor);
+  $('#template-add-desk').addEventListener('click', () => {
+    if (!templateEditor) return;
+    if (templateEditor.layout.filter(Boolean).length >= 64) return showToast('Šablona může obsahovat nejvýše 64 lavic.', true);
+    const desk = { id:createDeskId(), ...findOpenDeskPosition(templateEditor.layout) };
+    const hole = templateEditor.layout.findIndex(item => !item);
+    if (hole < 0) templateEditor.layout.push(desk);
+    else templateEditor.layout[hole] = desk;
+    templateEditor.selectedDeskId = desk.id;
+    renderTemplateEditor();
+  });
+  $('#template-rotate').addEventListener('click', () => {
+    const desk = templateEditor?.layout.find(item => item?.id === templateEditor.selectedDeskId);
+    if (desk) { desk.rotation = (desk.rotation + 90) % 360; renderTemplateEditor(); }
+  });
+  $('#template-remove').addEventListener('click', () => {
+    if (!templateEditor || templateEditor.layout.filter(Boolean).length <= 1) return showToast('Šablona musí obsahovat alespoň jednu lavici.', true);
+    const index = templateEditor.layout.findIndex(item => item?.id === templateEditor.selectedDeskId);
+    if (index >= 0) templateEditor.layout.splice(index, 1);
+    templateEditor.selectedDeskId = null;
+    renderTemplateEditor();
+  });
+  $('#template-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = $('#template-save');
+    button.disabled = true;
+    try {
+      const values = templateValuesFromForm();
+      const query = templateEditor.id
+        ? supabase.from('seating_templates').update({ ...values, updated_at:new Date().toISOString() }).eq('id', templateEditor.id)
+        : supabase.from('seating_templates').insert(values);
+      const { data, error } = await query.select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Šablonu se nepodařilo uložit. Zkontrolujte přístup administrátora.');
+      templateEditor = null;
+      $('#template-editor').hidden = true;
+      await loadTemplates();
+      showToast('Šablona byla uložena.');
+    } catch (error) { showToast(error.message || 'Šablonu se nepodařilo uložit.', true); }
+    finally { button.disabled = false; }
+  });
+}
+
 function addMenu() {
   const email = $('#user-email');
   const host = $('.topbar-right') || $('.directory-user-area');
@@ -91,19 +248,21 @@ async function init() {
   if (email) email.textContent = sessionData.session.user.email || '';
   addMenu();
   if (page === 'templates') {
-    let accessRevoked = false;
     const userId = sessionData.session.user.id;
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user?.id !== userId)) {
-        accessRevoked = true;
+        templatesAccessRevoked = true;
         $('#templates-content').hidden = true;
         window.location.replace('../');
       }
     });
     const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
-    if (accessRevoked) return;
+    if (templatesAccessRevoked) return;
     if (profileError) throw profileError;
     if (profile?.role !== 'admin') { showError('Tato stránka je přístupná pouze administrátorům.'); return; }
+    bindTemplateEditor();
+    await renderTemplates();
+    if (templatesAccessRevoked) return;
     $('#templates-content').hidden = false;
   } else if (page === 'students') await renderStudents(); else await renderClassrooms();
   if (status && !status.classList.contains('error')) status.textContent = '';
@@ -254,14 +413,14 @@ async function renderStudents() {
 }
 
 async function renderClassrooms() {
-  const { data: rooms, error } = await supabase.from('classes').select('id,name,rows,desks_per_row').order('created_at');
+  const { data: rooms, error } = await supabase.from('classes').select('id,name,rows,desks_per_row,room_layout').order('created_at');
   if (error) throw error;
   const { data: students, error: studentError } = await supabase.from('students').select('class_id');
   if (studentError) throw studentError;
   const counts = new Map();
   for (const student of students || []) counts.set(student.class_id, (counts.get(student.class_id) || 0) + 1);
   content.innerHTML = (rooms || []).length
-    ? rooms.map(room => `<article class="directory-card classroom-card"><div class="classroom-card-header"><div><h2>${esc(room.name)}</h2><p>Učebna a zasedací pořádek</p></div><span>${counts.get(room.id) || 0} / ${room.rows * room.desks_per_row * 2} míst</span></div><div>${room.rows} řad · ${room.desks_per_row} lavic v řadě</div><a class="classroom-open" href="../?class=${encodeURIComponent(room.id)}">Otevřít učebnu</a></article>`).join('')
+    ? rooms.map(room => { const desks = room.room_layout ? normalizeLayout(room.room_layout).filter(Boolean).length : room.rows * room.desks_per_row; return `<article class="directory-card classroom-card"><div class="classroom-card-header"><div><h2>${esc(room.name)}</h2><p>Učebna a zasedací pořádek</p></div><span>${counts.get(room.id) || 0} / ${desks * 2} míst</span></div><div>${room.rows} řad · ${desks} lavic</div><a class="classroom-open" href="../?class=${encodeURIComponent(room.id)}">Otevřít učebnu</a></article>`; }).join('')
     : '<div class="directory-empty">Zatím nemáte žádné učebny.</div>';
 }
 

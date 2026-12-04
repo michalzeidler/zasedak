@@ -33,11 +33,25 @@
       <section class="page-heading"><div><div class="eyebrow">✳ TŘÍDNÍ PLÁN</div><h1 id="page-title">Načítám…</h1><p>Poskládejte si třídu přesně podle sebe. Děti stačí přetáhnout na místo.</p></div><div class="heading-actions"><button id="randomize" class="button soft">↝ Náhodně rozmístit</button><button id="clear-seats" class="button outline">↺ Uvolnit místa</button></div></section>
       <section class="stats-row"><div class="stat-card"><span class="stat-icon lilac">♙</span><div><strong id="student-count">0</strong><span>žáků celkem</span></div></div><div class="stat-card"><span class="stat-icon mint">▤</span><div><strong id="seat-count">0</strong><span>volných míst</span></div></div><div class="stat-card"><span class="stat-icon peach">✳</span><div><strong id="assigned-count">0</strong><span>žáků usazeno</span></div></div><label class="class-edit">Název třídy<input id="class-name" maxlength="80"></label></section>
       <div class="workspace">
-        <section class="room-card"><div class="room-toolbar"><div><h2>Rozložení třídy</h2><p>Klepněte na žáka a pak na místo, nebo ho přetáhněte.</p></div><div class="grid-controls"><span>Lavice v řadě</span><button type="button" id="less-desks" aria-label="Méně lavic">−</button><b id="desk-number">3</b><button type="button" id="more-desks" aria-label="Více lavic">＋</button><span class="row-control-label">Řady</span><button type="button" id="less-rows" aria-label="Méně řad">−</button><b id="row-number">5</b><button type="button" id="more-rows" aria-label="Více řad">＋</button></div></div><div id="seating-warnings" class="seating-warnings" role="status" aria-live="polite" hidden></div><div class="room-scroll"><div class="classroom"><div class="board">▧ &nbsp; TABULE &nbsp; ▧</div><div id="desk-grid" class="desk-grid"></div></div></div><div class="room-actions"><button type="button" id="print-seating" class="button outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4V9h16v8h-2M6 14h12v7H6zM17 11h.01"/></svg>Tisk / uložit PDF</button></div></section>
+        <section class="room-card"><div class="room-toolbar"><div><h2>Rozložení třídy</h2><p>Klepněte na žáka a pak na místo, nebo ho přetáhněte.</p></div><div class="grid-controls"><span>Lavice v řadě</span><button type="button" id="less-desks" aria-label="Méně lavic">−</button><b id="desk-number">3</b><button type="button" id="more-desks" aria-label="Více lavic">＋</button><span class="row-control-label">Řady</span><button type="button" id="less-rows" aria-label="Méně řad">−</button><b id="row-number">5</b><button type="button" id="more-rows" aria-label="Více řad">＋</button></div></div><div id="desk-editor" class="desk-editor" hidden></div><div id="seating-warnings" class="seating-warnings" role="status" aria-live="polite" hidden></div><div class="room-scroll"><div class="classroom"><div class="board">▧ &nbsp; TABULE &nbsp; ▧</div><div id="desk-grid" class="desk-grid"></div></div></div><div class="room-actions"><button type="button" id="print-seating" class="button outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H4V9h16v8h-2M6 14h12v7H6zM17 11h.01"/></svg>Tisk / uložit PDF</button></div></section>
         <aside class="roster-card"><div class="roster-heading"><div><h2>Seznam žáků</h2><p id="roster-subtitle">Přidejte děti do třídy</p></div><span class="roster-count" id="roster-count">0</span></div><label class="input-label" for="student-names">Jména (každé na nový řádek)</label><textarea id="student-names" placeholder="Například:\nAnna Nováková\nJakub Dvořák\nEliška Svobodová"></textarea><button id="save-roster" class="button primary save-roster">Uložit seznam žáků <span>→</span></button><div class="roster-divider">ŽÁCI VE TŘÍDĚ</div><div id="student-list" class="student-list"></div><div class="roster-tip">☝ Vyberte jméno ze seznamu a pak klepněte na volné místo.</div></aside>
       </div>
       <footer class="page-footer">Vytvořeno s péčí o každou třídu <b>♥</b><button id="delete-class" class="delete-class">Smazat tuto třídu</button></footer><p id="toast" class="toast" role="status" aria-live="polite"></p>
     </main>
   </div>
+  <dialog id="create-class-dialog" class="template-dialog">
+    <form id="create-class-form">
+      <h2>Nová třída</h2>
+      <label for="new-class-name">Název třídy</label>
+      <input id="new-class-name" name="name" maxlength="80" required>
+      <label for="new-class-template">Rozložení místnosti</label>
+      <select id="new-class-template" name="template"></select>
+      <p id="new-class-status" role="status"></p>
+      <div class="template-dialog-actions">
+        <button type="button" id="cancel-create-class" class="button outline">Zrušit</button>
+        <button type="submit" class="button primary">Vytvořit třídu</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

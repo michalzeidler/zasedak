@@ -9,7 +9,7 @@ body {
   print-color-adjust: exact;
 }
 
-.sidebar, .topbar, .page-heading .eyebrow, .page-heading p, .heading-actions,
+.sidebar, .topbar, .page-heading .eyebrow, .page-heading p, .heading-actions, .desk-editor,
 .stats-row, .room-toolbar, .seating-warnings, .room-actions, .roster-card,
 .page-footer, .toast {
   display: none !important;
@@ -60,6 +60,11 @@ body {
 
 .desk-grid {
   gap: 3mm;
+}
+
+.desk-grid.layout-canvas {
+  min-width: 0;
+  width: 100%;
 }
 
 .desk-row {

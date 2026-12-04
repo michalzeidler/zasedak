@@ -27,7 +27,7 @@ function createApp() {
     setTimeout,
     clearTimeout
   });
-  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').replace(/^import .*;\s*/, '');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').replace(/^import .*;\s*/gm, '');
   vm.runInContext(source, context);
   return { context, element };
 }
@@ -49,6 +49,19 @@ test('warnings use rows from the board and ignore unseated students', () => {
   assert.equal(warning(12, []), '');
   assert.equal(warning(8, ['first_three_rows'], 1).includes('1.–3.'), true);
   assert.match(warning(4, ['first_row', 'first_three_rows']), /1\. řadě/);
+});
+
+test('warnings use the actual custom desk position relative to the board', () => {
+  const { context } = createApp();
+  context.student = { seatIndex: 0, seatingRestrictions: ['first_row'] };
+  context.room = { rows:5, desksPerRow:3, layout:[{x:.5,y:.1,rotation:0}] };
+  assert.equal(vm.runInContext('seatingWarning(student, room)', context), '');
+  context.room.layout[0].y = .5;
+  assert.match(vm.runInContext('seatingWarning(student, room)', context), /1\. řadě/);
+  context.student.seatingRestrictions = ['first_three_rows'];
+  assert.equal(vm.runInContext('seatingWarning(student, room)', context), '');
+  context.room.layout[0].y = .9;
+  assert.match(vm.runInContext('seatingWarning(student, room)', context), /1.–3\. řadě/);
 });
 
 test('rendering marks only incorrectly seated students and describes the warning', () => {

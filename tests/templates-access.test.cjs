@@ -14,7 +14,9 @@ async function openTemplates({ session = { user: { id: 'user-1' } }, profile = {
     }
   };
   const content = { hidden: true };
-  const elements = { '#page-status': status, '#templates-content': content };
+  const library = { innerHTML: '', querySelectorAll: () => [] };
+  const templatesStatus = { textContent: '', classList: { add() {} } };
+  const elements = { '#page-status': status, '#templates-content': content, '#template-library': library, '#templates-status': templatesStatus };
   let authListener;
   let requestedId;
   const redirects = [];
@@ -24,6 +26,7 @@ async function openTemplates({ session = { user: { id: 'user-1' } }, profile = {
       onAuthStateChange: listener => { authListener = listener; }
     },
     from: table => {
+      if (table === 'seating_templates') return { select: () => ({ order: async () => ({ data: [], error: null }) }) };
       assert.equal(table, 'profiles');
       return {
         select: () => ({
@@ -42,7 +45,7 @@ async function openTemplates({ session = { user: { id: 'user-1' } }, profile = {
     createClient: () => supabase,
     setTimeout
   });
-  const source = fs.readFileSync(path.join(__dirname, '..', 'pages.js'), 'utf8').replace(/^import .*;\s*/, '');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'pages.js'), 'utf8').replace(/^import .*;\s*/gm, '');
   vm.runInContext(source, context);
   await new Promise(resolve => setImmediate(resolve));
   return { status, content, redirects, requestedId, authListener };

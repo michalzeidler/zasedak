@@ -17,8 +17,22 @@
     </header>
     <p id="page-status" class="directory-status" role="status" aria-live="polite">Ověřuji přístup…</p>
     <section id="templates-content" hidden>
-      <div class="directory-intro"><div class="eyebrow">SPRÁVA APLIKACE</div><h1>Šablony</h1></div>
-      <div class="directory-empty">Zatím zde nejsou žádné šablony.</div>
+      <div class="template-page-heading"><div class="directory-intro"><div class="eyebrow">SPRÁVA APLIKACE</div><h1>Šablony</h1><p>Spravujte rozmístění lavic, ze kterých si učitelé mohou vytvořit vlastní třídu.</p></div><button id="new-template" type="button" class="button primary">＋ Nová šablona</button></div>
+      <p id="templates-status" class="directory-status" role="status" aria-live="polite"></p>
+      <section id="template-library" class="template-library" aria-label="Uložené šablony"></section>
+      <section id="template-editor" class="template-editor" hidden>
+        <div class="template-editor-heading"><div><div class="eyebrow">EDITOR ROZMÍSTĚNÍ</div><h2 id="template-editor-title">Nová šablona</h2></div><button type="button" id="cancel-template-edit" class="button outline">Zavřít editor</button></div>
+        <form id="template-form">
+          <div class="template-fields">
+            <label>Název šablony<input id="template-name" maxlength="80" required placeholder="Například: Skupinové ostrůvky"></label>
+            <label>Počet řad<input id="template-rows" type="number" min="1" max="8" value="5" required></label>
+            <label>Lavice v řadě<input id="template-columns" type="number" min="1" max="8" value="3" required></label>
+          </div>
+          <div class="template-tools"><span id="template-desk-count">0 / 64 lavic</span><button type="button" id="template-add-desk" class="button outline">＋ Přidat lavici</button><button type="button" id="template-rotate" class="button outline" disabled>↻ Otočit</button><button type="button" id="template-remove" class="button outline" disabled>Smazat lavici</button><span class="template-editor-hint">Přetáhněte lavice volně po ploše; vybranou otočíte po 90°.</span></div>
+          <div class="template-canvas-wrap"><div class="template-board">TABULE</div><div id="template-canvas" class="template-canvas" aria-label="Plocha rozmístění lavic"></div></div>
+          <div class="template-form-footer"><button id="template-save" type="submit" class="button primary">Uložit jako šablonu</button></div>
+        </form>
+      </section>
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
