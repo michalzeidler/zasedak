@@ -12,6 +12,13 @@ function setSaving(value) { state.saving = value; const el = $('#save-status'); 
 function errorMessage(error) { return error?.message || 'Operaci se nepodařilo dokončit. Zkuste to znovu.'; }
 function capacity() { return state.activeClass.rows * state.activeClass.desksPerRow * 2; }
 function seated() { return state.activeClass.students.filter(s => s.seatIndex !== null && s.seatIndex !== undefined); }
+function seatingWarning(student, desksPerRow) {
+  if (student.seatIndex === null || student.seatIndex === undefined) return '';
+  const row = Math.floor(student.seatIndex / (desksPerRow * 2)) + 1;
+  if (student.seatingRestrictions.includes('first_row') && row > 1) return 'Má sedět v 1. řadě u tabule.';
+  if (student.seatingRestrictions.includes('first_three_rows') && row > 3) return 'Má sedět v 1.–3. řadě od tabule.';
+  return '';
+}
 
 $('#auth-toggle').addEventListener('click', () => {
   state.isSignUp = !state.isSignUp;
@@ -66,9 +73,9 @@ async function loadClasses() {
 async function loadClass(id) {
   const { data: room, error } = await supabase.from('classes').select('id,name,rows,desks_per_row').eq('id', id).single();
   if (error) throw error;
-  const { data: students, error: studentError } = await supabase.from('students').select('id,name,seat_index,sort_order').eq('class_id', id).order('sort_order');
+  const { data: students, error: studentError } = await supabase.from('students').select('id,name,seat_index,sort_order,seating_restrictions').eq('class_id', id).order('sort_order');
   if (studentError) throw studentError;
-  state.activeClass = { id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order })) };
+  state.activeClass = { id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order, seatingRestrictions:s.seating_restrictions || [] })) };
   state.selectedId = null; localStorage.setItem('zasedak.activeClass', id); $('#student-names').value = state.activeClass.students.map(s => s.name).join('\n'); render();
 }
 function render() {
@@ -88,8 +95,12 @@ function renderClasses() {
 }
 function renderSeats() {
   const grid = $('#desk-grid'); grid.style.setProperty('--columns', state.activeClass.desksPerRow);
-  const bySeat = new Map(seated().map(s => [s.seatIndex, s])); let html = '';
-  for (let row = 0; row < state.activeClass.rows; row++) { html += `<div class="desk-row" aria-label="Řada ${row + 1}">`; for (let desk = 0; desk < state.activeClass.desksPerRow; desk++) { const start = (row * state.activeClass.desksPerRow + desk) * 2; html += `<div class="desk"><div class="desk-top"><span class="desk-label">${String(desk + 1).padStart(2, '0')}</span><div class="desk-seats">${[0,1].map(side => { const index=start+side, student=bySeat.get(index), selected=student&&state.selectedId===student.id; return `<button class="seat ${student?'occupied':'empty'} ${selected?'selected':''}" data-seat="${index}" data-student="${student?.id||''}" ${student?'draggable="true"':''} style="${student?`--student-color:${palette[student.id.charCodeAt(0)%palette.length]}`:''}" aria-label="${student?esc(student.name):'Volné místo'}">${student?`<span class="student-avatar">${esc(student.name.trim()[0]?.toUpperCase()||'?')}</span><span class="seat-name">${esc(student.name)}</span>`:'<span class="seat-plus">＋</span>'}</button>`; }).join('')}</div></div><div class="desk-leg"></div></div>`; } html += '</div>'; }
+  const inSeats = seated(), bySeat = new Map(inSeats.map(s => [s.seatIndex, s])); let html = '';
+  const warnings = inSeats.map(student => ({ student, message:seatingWarning(student, state.activeClass.desksPerRow) })).filter(item => item.message);
+  const warningPanel = $('#seating-warnings');
+  warningPanel.hidden = !warnings.length;
+  warningPanel.innerHTML = warnings.map(({ student, message }) => `<div><strong>${esc(student.name)}</strong>: ${esc(message)}</div>`).join('');
+  for (let row = 0; row < state.activeClass.rows; row++) { html += `<div class="desk-row" aria-label="Řada ${row + 1}">`; for (let desk = 0; desk < state.activeClass.desksPerRow; desk++) { const start = (row * state.activeClass.desksPerRow + desk) * 2; html += `<div class="desk"><div class="desk-top"><span class="desk-label">${String(desk + 1).padStart(2, '0')}</span><div class="desk-seats">${[0,1].map(side => { const index=start+side, student=bySeat.get(index), selected=student&&state.selectedId===student.id, warning=student?seatingWarning(student,state.activeClass.desksPerRow):''; return `<button class="seat ${student?'occupied':'empty'} ${selected?'selected':''} ${warning?'seat-warning':''}" data-seat="${index}" data-student="${student?.id||''}" ${student?'draggable="true"':''} style="${student?`--student-color:${palette[student.id.charCodeAt(0)%palette.length]}`:''}" aria-label="${student?esc(`${student.name}${warning ? `. ${warning}` : ''}`):'Volné místo'}"${warning?` title="${esc(warning)}"`:''}>${student?`<span class="student-avatar">${esc(student.name.trim()[0]?.toUpperCase()||'?')}</span><span class="seat-name">${esc(student.name)}</span>${warning?'<span class="seat-warning-icon" aria-hidden="true">!</span>':''}`:'<span class="seat-plus">＋</span>'}</button>`; }).join('')}</div></div><div class="desk-leg"></div></div>`; } html += '</div>'; }
   grid.innerHTML = html;
   grid.querySelectorAll('.seat').forEach(seat => { seat.addEventListener('click', () => { const occupant=seat.dataset.student; if(state.selectedId) moveStudent(state.selectedId,Number(seat.dataset.seat)); else if(occupant){state.selectedId=occupant;render();} }); seat.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',seat.dataset.student);e.dataTransfer.effectAllowed='move';}); seat.addEventListener('dragover',e=>{e.preventDefault();seat.classList.add('drag-over');}); seat.addEventListener('dragleave',()=>seat.classList.remove('drag-over')); seat.addEventListener('drop',e=>{e.preventPreventDefault?.();e.preventDefault();seat.classList.remove('drag-over');moveStudent(e.dataTransfer.getData('text/plain'),Number(seat.dataset.seat));}); });
 }

@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function createApp() {
+  const elements = new Map();
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector, {
+      hidden: false,
+      innerHTML: '',
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, toggle() {} },
+      addEventListener() {},
+      querySelectorAll() { return []; }
+    });
+    return elements.get(selector);
+  };
+  const context = vm.createContext({
+    document: { querySelector: element, querySelectorAll: () => [] },
+    createClient: () => ({ auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) } }),
+    localStorage: { setItem() {} },
+    setTimeout,
+    clearTimeout
+  });
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8').replace(/^import .*;\s*/, '');
+  vm.runInContext(source, context);
+  return { context, element };
+}
+
+test('warnings use rows from the board and ignore unseated students', () => {
+  const { context } = createApp();
+  const warning = (seatIndex, restrictions, desks = 2) => {
+    context.student = { seatIndex, seatingRestrictions: restrictions };
+    context.desks = desks;
+    return vm.runInContext('seatingWarning(student, desks)', context);
+  };
+
+  assert.equal(warning(null, ['first_row']), '');
+  assert.equal(warning(0, ['first_row']), '');
+  assert.equal(warning(3, ['first_row']), '');
+  assert.match(warning(4, ['first_row']), /1\. řadě/);
+  assert.equal(warning(11, ['first_three_rows']), '');
+  assert.match(warning(12, ['first_three_rows']), /1.–3\. řadě/);
+  assert.equal(warning(12, []), '');
+  assert.equal(warning(8, ['first_three_rows'], 1).includes('1.–3.'), true);
+  assert.match(warning(4, ['first_row', 'first_three_rows']), /1\. řadě/);
+});
+
+test('rendering marks only incorrectly seated students and describes the warning', () => {
+  const { context, element } = createApp();
+  vm.runInContext(`
+    state.activeClass = { rows: 4, desksPerRow: 1, students: [
+      { id: 'a', name: 'Anna <Test>', seatIndex: 2, seatingRestrictions: ['first_row'] },
+      { id: 'b', name: 'Boris', seatIndex: 5, seatingRestrictions: ['first_three_rows'] },
+      { id: 'c', name: 'Cyril', seatIndex: 6, seatingRestrictions: ['first_three_rows'] },
+      { id: 'd', name: 'Dana', seatIndex: null, seatingRestrictions: ['first_row'] }
+    ] };
+    renderSeats();
+  `, context);
+  const grid = element('#desk-grid').innerHTML;
+  const panel = element('#seating-warnings');
+  assert.equal((grid.match(/class="seat-warning-icon"/g) || []).length, 2);
+  assert.match(grid, /aria-label="Anna &lt;Test&gt;\. Má sedět v 1\. řadě u tabule\."/);
+  assert.match(panel.innerHTML, /Anna &lt;Test&gt;/);
+  assert.match(panel.innerHTML, /Cyril/);
+  assert.doesNotMatch(panel.innerHTML, /Boris|Dana/);
+  assert.equal(panel.hidden, false);
+
+  vm.runInContext('state.activeClass.students[0].seatIndex = 0; state.activeClass.students[2].seatIndex = 4; renderSeats()', context);
+  assert.equal(panel.hidden, true);
+  assert.doesNotMatch(element('#desk-grid').innerHTML, /seat-warning-icon/);
+});
