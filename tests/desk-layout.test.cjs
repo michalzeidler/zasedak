@@ -85,6 +85,6 @@ test('all app pages use the Z favicon', () => {
   const favicon = fs.readFileSync(path.join(root, 'assets/favicon.svg'), 'utf8');
   assert.doesNotMatch(favicon, /<circle/);
   assert.match(favicon, /x="16" y="16" text-anchor="middle" dominant-baseline="central" textLength="23"/);
-  assert.match(favicon, /font-family="Georgia, 'Times New Roman', serif" font-size="27" font-style="normal" font-weight="900"/);
-  assert.match(favicon, /fill="#62c879">Z<\/text>/);
+  assert.match(favicon, /font-family="'Arial Black', Arial, Helvetica, sans-serif" font-size="27" font-style="normal" font-weight="900"/);
+  assert.match(favicon, /fill="#00ff00">Z<\/text>/);
 });
