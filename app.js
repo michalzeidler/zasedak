@@ -371,9 +371,9 @@ async function openCreateClassDialog() {
   try {
     const { data, error } = await supabase.from('seating_templates').select('id,name,rows,desks_per_row,layout').order('name');
     if (error) throw error;
-    select.innerHTML = '<option value="">Klasická mřížka (5 × 3)</option>' + (data || []).map(template => `<option value="${esc(template.id)}">${esc(template.name)} (${template.desks_per_row} × ${template.rows}, ${template.layout.filter(Boolean).length} lavic)</option>`).join('');
+    select.innerHTML = '<option value="">Klasická mřížka (5 × 3) - editovatelné</option>' + (data || []).map(template => `<option value="${esc(template.id)}">${esc(template.name)} (${template.desks_per_row} × ${template.rows}, ${template.layout.filter(Boolean).length} lavic)</option>`).join('');
   } catch (error) {
-    select.innerHTML = '<option value="">Klasická mřížka (5 × 3)</option>';
+    select.innerHTML = '<option value="">Klasická mřížka (5 × 3) - editovatelné</option>';
     status.textContent = `Šablony se nepodařilo načíst: ${errorMessage(error)}. Zkontrolujte migraci seating_templates v Supabase.`;
   }
 }
