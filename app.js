@@ -90,7 +90,7 @@ async function showApp(user) {
       if (error) throw error;
       await loadClasses(); await loadClass(data.id);
     } else {
-      const savedId = localStorage.getItem('zasedak.activeClass');
+      const savedId = new URLSearchParams(location.search).get('class') || localStorage.getItem('zasedak.activeClass');
       await loadClass(state.classes.some(c => c.id === savedId) ? savedId : state.classes[0].id);
     }
   } catch (error) { toast(errorMessage(error), true); }
@@ -102,13 +102,13 @@ async function loadClasses() {
     renderClasses();
     return;
   }
-  const { data: classes, error } = await supabase.from('classes').select('id,name,rows,desks_per_row').order('created_at');
+  const { data: classes, error } = await supabase.from('classes').select('id,user_id,name,rows,desks_per_row').order('created_at');
   if (error) throw error;
   const { data: students, error: studentError } = await supabase.from('students').select('id,class_id');
   if (studentError) throw studentError;
   const counts = new Map();
   for (const student of students || []) counts.set(student.class_id, (counts.get(student.class_id) || 0) + 1);
-  const loadedClasses = (classes || []).map(c => ({ id:c.id, name:c.name, rows:c.rows, desksPerRow:c.desks_per_row, studentCount:counts.get(c.id) || 0 }));
+  const loadedClasses = (classes || []).map(c => ({ id:c.id, name:c.name, ownerId:c.user_id, rows:c.rows, desksPerRow:c.desks_per_row, studentCount:counts.get(c.id) || 0 }));
   state.classes = applyClassOrder(loadedClasses, readClassOrder());
   renderClasses();
 }
@@ -155,7 +155,7 @@ async function loadClass(id) {
     room = data; students = data.students || []; seatingExclusions = data.seatingExclusions || [];
     state.classes = [{ id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, studentCount:students.length }];
   } else {
-    const { data: loadedRoom, error } = await supabase.from('classes').select('id,name,rows,desks_per_row,room_layout').eq('id', id).single();
+    const { data: loadedRoom, error } = await supabase.from('classes').select('id,user_id,name,rows,desks_per_row,room_layout').eq('id', id).single();
     if (error) throw error;
     const { data: loadedStudents, error: studentError } = await supabase.from('students').select('*').eq('class_id', id).order('sort_order');
     if (studentError) throw studentError;
@@ -163,13 +163,16 @@ async function loadClass(id) {
     if (exclusionsError) throw exclusionsError;
     room = loadedRoom; students = loadedStudents; seatingExclusions = loadedExclusions;
   }
-  state.activeClass = { id:room.id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, layout:room.room_layout ? normalizeLayout(room.room_layout) : null, seatingExclusions:seatingExclusions || [], students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order, seatingRestrictions:s.seating_restrictions || [], color:s.color })) };
+  state.activeClass = { id:room.id, ownerId:room.user_id, name:room.name, rows:room.rows, desksPerRow:room.desks_per_row, layout:room.room_layout ? normalizeLayout(room.room_layout) : null, seatingExclusions:seatingExclusions || [], students:(students || []).map(s => ({ id:s.id, name:s.name, seatIndex:s.seat_index, sortOrder:s.sort_order, seatingRestrictions:s.seating_restrictions || [], color:s.color })) };
   state.selectedId = null; state.selectedDeskId = null; state.layoutEditing = false; if (!state.adminClassId) localStorage.setItem('zasedak.activeClass', id); $('#student-names').value = state.activeClass.students.map(s => s.name).join('\n'); render();
   if ((students || []).some(student => !Object.hasOwn(student, 'color'))) toast('Barvy žáků nejsou dostupné. Nejprve spusťte migraci student_colors v Supabase.', true);
 }
 function render() {
   if (!state.activeClass) return;
   const room = state.activeClass, inSeats = seated();
+  const isShared = !state.adminClassId && room.ownerId !== state.userId;
+  $('#delete-class').hidden = Boolean(state.adminClassId) || isShared;
+  $('#shared-class-notice').hidden = !isShared;
   $('#page-title').textContent = room.name; $('#breadcrumb-name').textContent = room.name; $('#class-name').value = room.name;
   $('#student-count').textContent = room.students.length; $('#seat-count').textContent = Math.max(0, capacity() - inSeats.length); $('#assigned-count').textContent = inSeats.length;
   $('#roster-count').textContent = room.students.length; $('#roster-subtitle').textContent = room.students.length ? `${inSeats.length} z ${room.students.length} usazeno` : 'Přidejte děti do třídy';
@@ -193,8 +196,9 @@ async function persistRoomLayout(layout) {
     await callAdmin('set-room-layout', { classId:state.activeClass.id, layout });
     return;
   }
-  const { error } = await supabase.from('classes').update({ room_layout:layout }).eq('id', state.activeClass.id);
+  const { data, error } = await supabase.from('classes').update({ room_layout:layout }).eq('id', state.activeClass.id).select('id').maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error('Třída již není dostupná. Obnovte stránku.');
 }
 async function saveRoomLayout(nextLayout, previousLayout = state.activeClass.layout) {
   state.activeClass.layout = nextLayout;
@@ -245,7 +249,7 @@ async function handleDeskEditorAction(action) {
 }
 function renderClasses() {
   if (!state.activeClass) return;
-  $('#class-list').innerHTML = state.classes.map(c => `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}"><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span><small>${c.studentCount}</small></button>`).join('');
+  $('#class-list').innerHTML = state.classes.map(c => `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}" data-owned="${c.ownerId === state.userId && Boolean(state.userId)}"><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span>${c.ownerId && c.ownerId !== state.userId ? '<small title="Sdílená třída">sdílená</small>' : ''}<small>${c.studentCount}</small></button>`).join('');
   document.querySelectorAll('.class-item').forEach(button => {
     button.addEventListener('click', () => loadClass(button.dataset.id).catch(e => toast(errorMessage(e), true)));
     const handle = button.querySelector('.class-item-drag-handle');
@@ -515,8 +519,9 @@ async function updateRoom(changes) {
     if (state.adminClassId) await callAdmin('update-room', payload);
     else {
       const { classId, ...roomChanges } = payload;
-      const { error } = await supabase.from('classes').update(roomChanges).eq('id', classId);
+      const { data, error } = await supabase.from('classes').update(roomChanges).eq('id', classId).select('id').maybeSingle();
       if (error) throw error;
+      if (!data) throw new Error('Třída již není dostupná. Obnovte stránku.');
       const limit = (changes.rows ?? state.activeClass.rows) * (changes.desks_per_row ?? state.activeClass.desksPerRow) * 2;
       const out = state.activeClass.students.filter(student => student.seatIndex !== null && student.seatIndex !== undefined && student.seatIndex >= limit);
       for (const student of out) {
@@ -530,6 +535,6 @@ async function updateRoom(changes) {
 $('#class-name').addEventListener('change',()=>updateRoom({name:$('#class-name').value.trim()||'Nová třída'}));$('#less-desks').addEventListener('click',()=>{if(state.activeClass.desksPerRow>1)updateRoom({desks_per_row:state.activeClass.desksPerRow-1})});$('#more-desks').addEventListener('click',()=>{if(state.activeClass.desksPerRow<8)updateRoom({desks_per_row:state.activeClass.desksPerRow+1})});$('#less-rows').addEventListener('click',()=>{if(state.activeClass.rows>1)updateRoom({rows:state.activeClass.rows-1})});$('#more-rows').addEventListener('click',()=>{if(state.activeClass.rows<8)updateRoom({rows:state.activeClass.rows+1})});
 $('#randomize').addEventListener('click',async()=>{const students=state.activeClass.students;if(students.length>capacity())return toast('Ve třídě není dost míst pro všechny žáky.',true);const previous=students.map(s=>({id:s.id,seatIndex:s.seatIndex}));const shuffled=[...students];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}const available=Array.isArray(state.activeClass.layout)?state.activeClass.layout.flatMap((desk,index)=>desk?[index*2,index*2+1]:[]):Array.from({length:capacity()},(_,index)=>index);students.forEach(s=>s.seatIndex=null);shuffled.forEach((s,i)=>s.seatIndex=available[i]);render();setSaving(true);try{await saveSeats();await loadClasses();setSaving(false);toast('Žáci byli náhodně rozmístěni.')}catch(e){previous.forEach(old=>{const s=state.activeClass.students.find(x=>x.id===old.id);if(s)s.seatIndex=old.seatIndex});render();setSaving(false);toast(errorMessage(e),true)}});
 $('#clear-seats').addEventListener('click',async()=>{if(!seated().length)return toast('Všechna místa už jsou volná.');const previous=state.activeClass.students.map(s=>({id:s.id,seatIndex:s.seatIndex}));state.activeClass.students.forEach(s=>s.seatIndex=null);state.selectedId=null;render();setSaving(true);try{await saveSeats();await loadClasses();setSaving(false);toast('Všechna místa jsou nyní volná.')}catch(e){previous.forEach(old=>{const s=state.activeClass.students.find(x=>x.id===old.id);if(s)s.seatIndex=old.seatIndex});render();setSaving(false);toast(errorMessage(e),true)}});
-$('#delete-class').addEventListener('click',async()=>{if(state.classes.length<=1)return toast('Poslední třídu nelze smazat.',true);if(!confirm(`Opravdu smazat třídu „${state.activeClass.name}“ a její zasedací pořádek?`))return;const{error}=await supabase.from('classes').delete().eq('id',state.activeClass.id);if(error)return toast(errorMessage(error),true);localStorage.removeItem('zasedak.activeClass');try{await loadClasses();await loadClass(state.classes[0].id);toast('Třída byla smazána.')}catch(e){toast(errorMessage(e),true)}});
+$('#delete-class').addEventListener('click',async()=>{if(state.activeClass.ownerId!==state.userId||state.adminClassId)return toast('Sdílenou třídu může smazat pouze její vlastník.',true);if(state.classes.length<=1)return toast('Poslední třídu nelze smazat.',true);if(!confirm(`Opravdu smazat třídu „${state.activeClass.name}“ a její zasedací pořádek?`))return;const{data,error}=await supabase.from('classes').delete().eq('id',state.activeClass.id).select('id').maybeSingle();if(error)return toast(errorMessage(error),true);if(!data)return toast('Třídu se nepodařilo smazat. Ověřte svá oprávnění.',true);localStorage.removeItem('zasedak.activeClass');try{await loadClasses();await loadClass(state.classes[0].id);toast('Třída byla smazána.')}catch(e){toast(errorMessage(e),true)}});
 
 supabase.auth.getSession().then(({data,error})=>{if(error){$('#auth-message').textContent=error.message;return}if(data.session)showApp(data.session.user);else{$('#app-view').hidden=true;$('#auth-view').hidden=false}});

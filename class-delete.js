@@ -11,6 +11,7 @@ function addDeleteButtons() {
   if (!classList) return;
   for (const item of classList.querySelectorAll('.class-item')) {
     if (item.parentElement.classList.contains('class-item-row')) continue;
+    if (item.dataset.owned !== 'true') continue;
     const row = document.createElement('div');
     row.className = 'class-item-row';
     item.before(row);
@@ -31,9 +32,9 @@ function addDeleteButtons() {
       const name = item.querySelector('.class-item-name')?.textContent || 'tuto třídu';
       if (!window.confirm(`Opravdu smazat třídu „${name}“ včetně žáků a zasedacího pořádku?`)) return;
       remove.disabled = true;
-      const { error } = await supabase.from('classes').delete().eq('id', item.dataset.id);
-      if (error) {
-        window.alert(`Třídu se nepodařilo smazat: ${error.message}`);
+      const { data, error } = await supabase.from('classes').delete().eq('id', item.dataset.id).select('id').maybeSingle();
+      if (error || !data) {
+        window.alert(`Třídu se nepodařilo smazat: ${error?.message || 'Ověřte svá oprávnění.'}`);
         remove.disabled = false;
         return;
       }

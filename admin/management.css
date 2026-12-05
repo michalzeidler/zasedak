@@ -9,3 +9,13 @@
 .password-field{display:flex;flex-direction:column;gap:7px;margin-top:16px;font-weight:700}
 .password-field input{border:1px solid var(--line);border-radius:9px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)}
 .password-field input:focus{outline:2px solid #a9c5ad;outline-offset:1px}
+.share-class{white-space:nowrap}
+.share-list{margin:18px 0}
+.share-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.share-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.share-form label{width:100%;font-weight:700}
+.share-form select{flex:1;min-width:160px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+.class-info{position:relative;width:28px;height:28px;border:1px solid #adc1b0;border-radius:50%;background:#fff;color:#47795e;font-weight:700;cursor:help}
+.class-info span{display:none;position:absolute;z-index:5;right:0;top:calc(100% + 6px);width:250px;padding:12px;border-radius:9px;background:#263b32;color:#fff;text-align:left;white-space:pre-line;font:12px/1.6 var(--font);box-shadow:0 4px 16px #0002}
+.class-info:hover span,.class-info:focus span{display:block}
+.admin-shell .table-scroll{padding-bottom:100px;margin-bottom:-100px}

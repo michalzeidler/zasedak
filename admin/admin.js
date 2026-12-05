@@ -4,7 +4,7 @@ const SUPABASE_URL = 'https://jukkbhcgriohapmlmdfo.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aEXip-ChEGGAzZzGexKdjQ_YbLzRHOh';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = selector => document.querySelector(selector);
-const state = { session: null, users: [], classes: [], selectedClass: null };
+const state = { session: null, users: [], classes: [], selectedClass: null, shareClass: null, shares: [] };
 const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
 const date = value => value ? new Date(value).toLocaleDateString('cs-CZ') : '—';
 
@@ -35,8 +35,9 @@ function renderOverview() {
   $('#users-body').innerHTML = state.users.map(user => `<tr><td>${esc(user.email || '(bez e-mailu)')}</td><td><select class="role-select" data-user-id="${esc(user.id)}" aria-label="Role uživatele ${esc(user.email || '')}"><option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Učitel</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrátor</option></select></td><td>${date(user.created_at)}</td><td><button class="button button-soft set-password" data-user-id="${esc(user.id)}" data-email="${esc(user.email || '')}">Nastavit heslo</button> <button class="button button-soft reset-user" data-user-id="${esc(user.id)}">Poslat obnovu hesla</button> <button class="button button-danger delete-user" data-user-id="${esc(user.id)}" data-email="${esc(user.email || '')}">Smazat uživatele</button></td></tr>`).join('') || '<tr><td colspan="4">Žádní uživatelé.</td></tr>';
   $('#classes-body').innerHTML = state.classes.map(room => {
     const destinations = state.users.filter(user => user.id !== room.user_id);
-    return `<tr><td><button class="class-link" data-class-id="${esc(room.id)}">${esc(room.name)}</button></td><td>${esc(ownerEmail.get(room.user_id) || room.user_id)}</td><td>${room.rows} × ${room.desks_per_row} lavic</td><td>${date(room.created_at)}</td><td><div class="transfer-controls"><select class="transfer-target" data-class-id="${esc(room.id)}" aria-label="Nový vlastník třídy ${esc(room.name)}">${destinations.map(user => `<option value="${esc(user.id)}">${esc(user.email || user.id)}</option>`).join('')}</select><button class="button button-soft transfer-class" data-class-id="${esc(room.id)}" ${destinations.length ? '' : 'disabled'}>Převést</button></div></td><td><a class="button button-soft open-class" href="../?adminClass=${encodeURIComponent(room.id)}" target="_blank" rel="noopener">Otevřít</a> <button class="button button-danger delete-room" data-class-id="${esc(room.id)}" data-name="${esc(room.name)}">Smazat</button></td></tr>`;
-  }).join('') || '<tr><td colspan="6">Zatím nejsou vytvořené žádné třídy.</td></tr>';
+    const info = `Vlastník: ${ownerEmail.get(room.user_id) || room.user_id}\nVytvořeno: ${date(room.created_at)}\nRozměry: ${room.rows} řad × ${room.desks_per_row} lavic v řadě`;
+    return `<tr><td><button class="class-link" data-class-id="${esc(room.id)}">${esc(room.name)}</button></td><td><div class="transfer-controls"><select class="transfer-target" data-class-id="${esc(room.id)}" aria-label="Nový vlastník třídy ${esc(room.name)}">${destinations.map(user => `<option value="${esc(user.id)}">${esc(user.email || user.id)}</option>`).join('')}</select><button class="button button-soft transfer-class" data-class-id="${esc(room.id)}" ${destinations.length ? '' : 'disabled'}>Převést</button><button class="button button-soft share-class" data-class-id="${esc(room.id)}">Sdílet</button></div></td><td><a class="button button-soft open-class" href="../?adminClass=${encodeURIComponent(room.id)}" target="_blank" rel="noopener">Otevřít</a> <button class="button button-danger delete-room" data-class-id="${esc(room.id)}" data-name="${esc(room.name)}">Smazat</button></td><td><button type="button" class="class-info" aria-label="Informace o třídě ${esc(room.name)}" aria-describedby="info-${esc(room.id)}">i<span role="tooltip" id="info-${esc(room.id)}">${esc(info)}</span></button></td></tr>`;
+  }).join('') || '<tr><td colspan="4">Zatím nejsou vytvořené žádné třídy.</td></tr>';
   $('#admin-content').hidden = false;
   bindOverviewActions();
 }
@@ -65,6 +66,18 @@ function bindOverviewActions() {
     try { await callAdmin('transfer-class', { classId: room.id, userId: target.id }); await loadOverview(); showToast('Třída byla převedena.'); }
     catch (error) { showToast(error.message, true); button.disabled = false; }
   }));
+  document.querySelectorAll('.share-class').forEach(button => button.addEventListener('click', async () => {
+    const room = state.classes.find(item => item.id === button.dataset.classId);
+    if (!room) return;
+    button.disabled = true;
+    try {
+      const result = await callAdmin('list-class-shares', { classId: room.id });
+      state.shareClass = room; state.shares = result.shares;
+      $('#share-title').textContent = `Sdílení: ${room.name}`;
+      renderShares(); $('#share-dialog').showModal();
+    } catch (error) { showToast(error.message, true); }
+    finally { button.disabled = false; }
+  }));
   document.querySelectorAll('.delete-user').forEach(button => button.addEventListener('click', async () => {
     if (!confirm(`Smazat uživatele ${button.dataset.email || ''}? Budou odstraněny i všechny jeho třídy.`)) return;
     button.disabled = true; try { await callAdmin('delete-user', { userId: button.dataset.userId }); await loadOverview(); showToast('Uživatel byl smazán.'); } catch (error) { showToast(error.message, true); button.disabled = false; }
@@ -75,6 +88,36 @@ function bindOverviewActions() {
   }));
   document.querySelectorAll('.class-link').forEach(button => button.addEventListener('click', () => openClassEditor(button.dataset.classId)));
 }
+function renderShares() {
+  const users = new Map(state.users.map(user => [user.id, user]));
+  $('#share-list').innerHTML = state.shares.map(share => `<div class="share-row"><span>${esc(users.get(share.user_id)?.email || share.user_id)}</span><button type="button" class="button button-danger revoke-share" data-user-id="${esc(share.user_id)}">Odebrat</button></div>`).join('') || '<p class="muted">Třída zatím není sdílená.</p>';
+  const sharedIds = new Set(state.shares.map(share => share.user_id));
+  const eligible = state.users.filter(user => user.id !== state.shareClass.user_id && !sharedIds.has(user.id));
+  $('#share-user').innerHTML = eligible.map(user => `<option value="${esc(user.id)}">${esc(user.email || user.id)}</option>`).join('');
+  $('#share-user').disabled = !eligible.length;
+  $('#share-form').querySelector('[type="submit"]').disabled = !eligible.length;
+  $('#share-list').querySelectorAll('.revoke-share').forEach(button => button.addEventListener('click', async () => {
+    const user = users.get(button.dataset.userId);
+    if (!confirm(`Odebrat přístup uživateli ${user?.email || button.dataset.userId}?`)) return;
+    button.disabled = true;
+    try {
+      await callAdmin('revoke-class-share', { classId:state.shareClass.id, userId:button.dataset.userId });
+      state.shares = state.shares.filter(share => share.user_id !== button.dataset.userId); renderShares();
+      showToast('Sdílení bylo odebráno.');
+    } catch (error) { showToast(error.message, true); button.disabled = false; }
+  }));
+}
+$('#share-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const userId = $('#share-user').value, button = event.currentTarget.querySelector('[type="submit"]');
+  if (!userId || !state.shareClass) return;
+  button.disabled = true;
+  try {
+    await callAdmin('share-class', { classId:state.shareClass.id, userId });
+    state.shares.push({ user_id:userId }); renderShares(); showToast('Třída byla nasdílena.');
+  } catch (error) { showToast(error.message, true); button.disabled = false; }
+});
+['#close-share', '#done-share'].forEach(selector => $(selector).addEventListener('click', () => $('#share-dialog').close()));
 async function openClassEditor(classId) {
   try {
     const data = await callAdmin('get-class', { classId }); state.selectedClass = data;

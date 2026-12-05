@@ -98,6 +98,24 @@ test('admin class mode loads and saves class data through the admin API', async 
   assert.equal(apiCalls[1].body.students[0].class_id, 'class-1');
 });
 
+test('shared classes are marked and cannot be deleted from the main page', () => {
+  const { context, element } = createApp();
+  vm.runInContext(`
+    state.userId = 'teacher';
+    state.classes = [{ id:'shared', name:'7.A', ownerId:'owner', studentCount:0 }];
+    state.activeClass = { id:'shared', name:'7.A', ownerId:'owner', rows:1, desksPerRow:1, layout:null, students:[] };
+    render();
+  `, context);
+  assert.equal(element('#delete-class').hidden, true);
+  assert.equal(element('#shared-class-notice').hidden, false);
+  assert.match(element('#class-list').innerHTML, /data-owned="false"/);
+  assert.match(element('#class-list').innerHTML, /sdílená/);
+
+  vm.runInContext("state.activeClass.ownerId = 'teacher'; render()", context);
+  assert.equal(element('#delete-class').hidden, false);
+  assert.equal(element('#shared-class-notice').hidden, true);
+});
+
 test('warnings use rows from the board and ignore unseated students', () => {
   const { context } = createApp();
   const warning = (seatIndex, restrictions, desks = 2) => {

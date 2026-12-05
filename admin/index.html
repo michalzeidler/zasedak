@@ -41,7 +41,7 @@
       </section>
       <section class="card table-card">
         <div class="section-title"><div><h2>Třídy</h2><p>Všechny třídy v systému</p></div></div>
-        <div class="table-scroll"><table><thead><tr><th>Název</th><th>Vlastník</th><th>Rozložení</th><th>Vytvořeno</th><th>Převést na</th><th>Akce</th></tr></thead><tbody id="classes-body"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>Název</th><th>Správa přístupu</th><th>Akce</th><th><span class="sr-only">Informace</span></th></tr></thead><tbody id="classes-body"></tbody></table></div>
       </section>
     </section>
     <dialog id="class-dialog" class="class-dialog">
@@ -59,6 +59,15 @@
         <label class="roster-editor">Seznam žáků<textarea id="edit-students" rows="8" placeholder="Jedno jméno na řádek"></textarea></label>
         <div class="dialog-actions"><button type="button" id="save-class-editor" class="button button-primary" value="">Uložit změny</button><button class="button button-soft" value="close">Zavřít</button></div>
       </form>
+    </dialog>
+    <dialog id="share-dialog" class="password-dialog">
+      <div class="dialog-shell">
+        <div class="dialog-header"><div><div class="eyebrow">SDÍLENÍ TŘÍDY</div><h2 id="share-title">Sdílení</h2></div><button type="button" class="icon-button" id="close-share" aria-label="Zavřít">×</button></div>
+        <p>Spolupracovníci mohou upravovat žáky i zasedák, ale nemohou třídu smazat ani převést.</p>
+        <div id="share-list" class="share-list"></div>
+        <form id="share-form" class="share-form"><label for="share-user">Přidat spolupracovníka</label><select id="share-user" required></select><button class="button button-primary" type="submit">Sdílet</button></form>
+        <div class="dialog-actions"><button type="button" id="done-share" class="button button-soft">Zavřít</button></div>
+      </div>
     </dialog>
     <dialog id="password-dialog" class="password-dialog">
       <form id="password-form" class="dialog-shell">
