@@ -351,6 +351,24 @@ function renderStudentList() {
 async function saveSeats() { const { error }=await supabase.from('students').upsert(state.activeClass.students.map(s=>({id:s.id,class_id:state.activeClass.id,name:s.name,seat_index:s.seatIndex,sort_order:s.sortOrder||0,seating_restrictions:s.seatingRestrictions,color:s.color})),{onConflict:'id'}); if(error) throw error; }
 async function moveStudent(studentId,seatIndex){const student=state.activeClass.students.find(s=>s.id===studentId);if(!student)return;const before=state.activeClass.students.map(s=>({id:s.id,seatIndex:s.seatIndex}));const target=seatIndex===null?null:Number(seatIndex);const other=target===null?null:state.activeClass.students.find(s=>s.seatIndex===target&&s.id!==studentId);student.seatIndex=target;if(other)other.seatIndex=before.find(s=>s.id===studentId).seatIndex??null;state.selectedId=null;render();setSaving(true);try{await saveSeats();await loadClasses();setSaving(false);}catch(error){before.forEach(old=>{const s=state.activeClass.students.find(x=>x.id===old.id);if(s)s.seatIndex=old.seatIndex;});render();setSaving(false);toast(errorMessage(error),true)}}
 $('#print-seating').addEventListener('click', () => window.print());
+function updateFullscreenButton() {
+  const button = $('#fullscreen-seating'), isFullscreen = document.fullscreenElement === $('#room-card');
+  button.setAttribute('aria-pressed', String(isFullscreen));
+  const label = isFullscreen ? 'Ukončit zobrazení na celou obrazovku' : 'Zobrazit zasedák na celou obrazovku';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+async function toggleRoomFullscreen() {
+  const room = $('#room-card');
+  try {
+    if (document.fullscreenElement === room) await document.exitFullscreen();
+    else await room.requestFullscreen();
+  } catch (error) {
+    toast(errorMessage(error), true);
+  }
+}
+$('#fullscreen-seating').addEventListener('click', toggleRoomFullscreen);
+document.addEventListener?.('fullscreenchange', updateFullscreenButton);
 $('#print-teacher').addEventListener('click', () => {
   state.teacherPrint = true;
   document.body.classList.add('teacher-print');

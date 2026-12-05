@@ -11,7 +11,9 @@ function createApp(helpers = {}) {
     if (!elements.has(selector)) elements.set(selector, {
       hidden: false,
       innerHTML: '',
+      attributes: {},
       listeners: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
       style: { setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } },
       classList: { add() {}, remove() {}, toggle() {} },
       addEventListener(type, listener) { this.listeners[type] = listener; },
@@ -22,6 +24,8 @@ function createApp(helpers = {}) {
   const context = vm.createContext({
     document: {
       body: { classList: { add() {}, remove() {} } },
+      listeners: {},
+      addEventListener(type, listener) { this.listeners[type] = listener; },
       querySelector: element,
       querySelectorAll: () => []
     },
@@ -263,4 +267,20 @@ test('print button opens the browser print dialog', () => {
   const { context, element } = createApp();
   element('#print-seating').listeners.click();
   assert.equal(context.printCalls, 1);
+});
+
+test('fullscreen button enters and exits fullscreen for the seating card', async () => {
+  const { context, element } = createApp();
+  let entered = 0, exited = 0;
+  const room = element('#room-card');
+  room.requestFullscreen = async () => { entered++; };
+  context.document.exitFullscreen = async () => { exited++; };
+
+  await element('#fullscreen-seating').listeners.click();
+  assert.equal(entered, 1);
+  context.document.fullscreenElement = room;
+  context.document.listeners.fullscreenchange();
+  assert.equal(element('#fullscreen-seating').attributes['aria-pressed'], 'true');
+  await element('#fullscreen-seating').listeners.click();
+  assert.equal(exited, 1);
 });
