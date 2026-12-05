@@ -8,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="./admin.css">
+  <link rel="stylesheet" href="./management.css">
   <script type="module" src="./admin.js"></script>
 </head>
 <body>
@@ -40,7 +41,7 @@
       </section>
       <section class="card table-card">
         <div class="section-title"><div><h2>Třídy</h2><p>Všechny třídy v systému</p></div></div>
-        <div class="table-scroll"><table><thead><tr><th>Název</th><th>Vlastník</th><th>Rozložení</th><th>Vytvořeno</th><th>Akce</th></tr></thead><tbody id="classes-body"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>Název</th><th>Vlastník</th><th>Rozložení</th><th>Vytvořeno</th><th>Převést na</th><th>Akce</th></tr></thead><tbody id="classes-body"></tbody></table></div>
       </section>
     </section>
     <dialog id="class-dialog" class="class-dialog">
@@ -57,6 +58,15 @@
         </div>
         <label class="roster-editor">Seznam žáků<textarea id="edit-students" rows="8" placeholder="Jedno jméno na řádek"></textarea></label>
         <div class="dialog-actions"><button type="button" id="save-class-editor" class="button button-primary" value="">Uložit změny</button><button class="button button-soft" value="close">Zavřít</button></div>
+      </form>
+    </dialog>
+    <dialog id="password-dialog" class="password-dialog">
+      <form id="password-form" class="dialog-shell">
+        <div class="dialog-header"><div><div class="eyebrow">SPRÁVA ÚČTU</div><h2>Nastavit nové heslo</h2><p id="password-user" class="muted"></p></div><button type="button" class="icon-button" data-close-password aria-label="Zavřít">×</button></div>
+        <label class="password-field" for="new-password">Nové heslo<input id="new-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+        <label class="password-field" for="confirm-password">Potvrdit nové heslo<input id="confirm-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+        <p class="muted">Heslo uživateli sdělte bezpečně. V administraci se neukládá ani znovu nezobrazuje; Supabase uchovává jen jeho zabezpečený otisk.</p>
+        <div class="dialog-actions"><button type="button" class="button button-soft" data-close-password>Zrušit</button><button id="save-password" class="button button-primary" type="submit">Nastavit heslo</button></div>
       </form>
     </dialog>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>

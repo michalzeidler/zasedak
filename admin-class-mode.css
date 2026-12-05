@@ -1,0 +1,5 @@
+.admin-class-context{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #dfe9df;border-radius:9px;background:#f5f8f3;color:#6b786d;font-size:10px}
+.admin-class-context a{color:#376b53;font-weight:700;text-decoration:none;white-space:nowrap}
+.admin-class-context a:hover{text-decoration:underline}
+@media(max-width:900px){.admin-class-context{padding:6px 8px;font-size:9px}}
+@media(max-width:620px){.admin-class-context span{display:none}.admin-class-context{padding:6px 8px}.topbar{gap:7px}}

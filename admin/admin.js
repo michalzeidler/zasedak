@@ -32,8 +32,11 @@ function renderOverview() {
   const ownerEmail = new Map(state.users.map(user => [user.id, user.email || '(bez e-mailu)']));
   $('#admin-stats').innerHTML = `<article class="stat-card"><strong>${state.users.length}</strong><span>uživatelů</span></article><article class="stat-card"><strong>${state.classes.length}</strong><span>tříd</span></article><article class="stat-card"><strong>${state.users.filter(user => user.role === 'admin').length}</strong><span>administrátorů</span></article>`;
   $('#user-summary').textContent = `${state.users.length} účtů`;
-  $('#users-body').innerHTML = state.users.map(user => `<tr><td>${esc(user.email || '(bez e-mailu)')}</td><td><select class="role-select" data-user-id="${esc(user.id)}" aria-label="Role uživatele ${esc(user.email || '')}"><option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Učitel</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrátor</option></select></td><td>${date(user.created_at)}</td><td><button class="button button-soft reset-user" data-user-id="${esc(user.id)}">Poslat obnovu hesla</button> <button class="button button-danger delete-user" data-user-id="${esc(user.id)}" data-email="${esc(user.email || '')}">Smazat uživatele</button></td></tr>`).join('') || '<tr><td colspan="4">Žádní uživatelé.</td></tr>';
-  $('#classes-body').innerHTML = state.classes.map(room => `<tr><td><button class="class-link" data-class-id="${esc(room.id)}">${esc(room.name)}</button></td><td>${esc(ownerEmail.get(room.user_id) || room.user_id)}</td><td>${room.rows} × ${room.desks_per_row} lavic</td><td>${date(room.created_at)}</td><td><button class="button button-soft open-class" data-class-id="${esc(room.id)}">Otevřít</button> <button class="button button-danger delete-room" data-class-id="${esc(room.id)}" data-name="${esc(room.name)}">Smazat</button></td></tr>`).join('') || '<tr><td colspan="5">Zatím nejsou vytvořené žádné třídy.</td></tr>';
+  $('#users-body').innerHTML = state.users.map(user => `<tr><td>${esc(user.email || '(bez e-mailu)')}</td><td><select class="role-select" data-user-id="${esc(user.id)}" aria-label="Role uživatele ${esc(user.email || '')}"><option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Učitel</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrátor</option></select></td><td>${date(user.created_at)}</td><td><button class="button button-soft set-password" data-user-id="${esc(user.id)}" data-email="${esc(user.email || '')}">Nastavit heslo</button> <button class="button button-soft reset-user" data-user-id="${esc(user.id)}">Poslat obnovu hesla</button> <button class="button button-danger delete-user" data-user-id="${esc(user.id)}" data-email="${esc(user.email || '')}">Smazat uživatele</button></td></tr>`).join('') || '<tr><td colspan="4">Žádní uživatelé.</td></tr>';
+  $('#classes-body').innerHTML = state.classes.map(room => {
+    const destinations = state.users.filter(user => user.id !== room.user_id);
+    return `<tr><td><button class="class-link" data-class-id="${esc(room.id)}">${esc(room.name)}</button></td><td>${esc(ownerEmail.get(room.user_id) || room.user_id)}</td><td>${room.rows} × ${room.desks_per_row} lavic</td><td>${date(room.created_at)}</td><td><div class="transfer-controls"><select class="transfer-target" data-class-id="${esc(room.id)}" aria-label="Nový vlastník třídy ${esc(room.name)}">${destinations.map(user => `<option value="${esc(user.id)}">${esc(user.email || user.id)}</option>`).join('')}</select><button class="button button-soft transfer-class" data-class-id="${esc(room.id)}" ${destinations.length ? '' : 'disabled'}>Převést</button></div></td><td><a class="button button-soft open-class" href="../?adminClass=${encodeURIComponent(room.id)}" target="_blank" rel="noopener">Otevřít</a> <button class="button button-danger delete-room" data-class-id="${esc(room.id)}" data-name="${esc(room.name)}">Smazat</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6">Zatím nejsou vytvořené žádné třídy.</td></tr>';
   $('#admin-content').hidden = false;
   bindOverviewActions();
 }
@@ -46,6 +49,22 @@ function bindOverviewActions() {
   document.querySelectorAll('.reset-user').forEach(button => button.addEventListener('click', async () => {
     button.disabled = true; try { const result = await callAdmin('send-password-reset', { userId: button.dataset.userId }); showToast(result.message); } catch (error) { showToast(error.message, true); } finally { button.disabled = false; }
   }));
+  document.querySelectorAll('.set-password').forEach(button => button.addEventListener('click', () => {
+    $('#password-form').reset();
+    $('#password-user').textContent = button.dataset.email || '(bez e-mailu)';
+    $('#password-form').dataset.userId = button.dataset.userId;
+    $('#password-dialog').showModal();
+  }));
+  document.querySelectorAll('.transfer-class').forEach(button => button.addEventListener('click', async () => {
+    const select = document.querySelector(`.transfer-target[data-class-id="${CSS.escape(button.dataset.classId)}"]`);
+    const target = state.users.find(user => user.id === select?.value);
+    const room = state.classes.find(item => item.id === button.dataset.classId);
+    if (!target || !room) return;
+    if (!confirm(`Převést třídu „${room.name}“ na ${target.email || 'vybraný účet'}?`)) return;
+    button.disabled = true;
+    try { await callAdmin('transfer-class', { classId: room.id, userId: target.id }); await loadOverview(); showToast('Třída byla převedena.'); }
+    catch (error) { showToast(error.message, true); button.disabled = false; }
+  }));
   document.querySelectorAll('.delete-user').forEach(button => button.addEventListener('click', async () => {
     if (!confirm(`Smazat uživatele ${button.dataset.email || ''}? Budou odstraněny i všechny jeho třídy.`)) return;
     button.disabled = true; try { await callAdmin('delete-user', { userId: button.dataset.userId }); await loadOverview(); showToast('Uživatel byl smazán.'); } catch (error) { showToast(error.message, true); button.disabled = false; }
@@ -54,7 +73,7 @@ function bindOverviewActions() {
     if (!confirm(`Smazat třídu „${button.dataset.name}“ včetně seznamu žáků?`)) return;
     button.disabled = true; try { await callAdmin('delete-class', { classId: button.dataset.classId }); await loadOverview(); showToast('Třída byla smazána.'); } catch (error) { showToast(error.message, true); button.disabled = false; }
   }));
-  document.querySelectorAll('.open-class,.class-link').forEach(button => button.addEventListener('click', () => openClassEditor(button.dataset.classId)));
+  document.querySelectorAll('.class-link').forEach(button => button.addEventListener('click', () => openClassEditor(button.dataset.classId)));
 }
 async function openClassEditor(classId) {
   try {
@@ -106,6 +125,19 @@ $('#save-class-editor').addEventListener('click', async event => {
   } catch (error) { showToast(error.message, true); } finally { button.disabled = false; }
 });
 
+$('#password-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget, button = $('#save-password'), password = $('#new-password').value;
+  if (password !== $('#confirm-password').value) { showToast('Zadaná hesla se neshodují.', true); return; }
+  button.disabled = true;
+  try {
+    await callAdmin('set-password', { userId: form.dataset.userId, password });
+    $('#password-dialog').close(); form.reset(); showToast('Nové heslo bylo nastaveno.');
+  } catch (error) { showToast(error.message, true); }
+  finally { button.disabled = false; }
+});
+document.querySelectorAll('[data-close-password]').forEach(button => button.addEventListener('click', () => $('#password-dialog').close()));
+$('#password-dialog').addEventListener('close', () => { $('#password-form').reset(); delete $('#password-form').dataset.userId; });
 $('#invite-form').addEventListener('submit', async event => {
   event.preventDefault(); const button = event.currentTarget.querySelector('button[type="submit"]'); button.disabled = true;
   try { const result = await callAdmin('invite-user', { email: $('#invite-email').value.trim(), role: $('#invite-role').value }); $('#invite-form').reset(); showToast(result.message); await loadOverview(); }

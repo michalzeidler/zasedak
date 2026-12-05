@@ -42,7 +42,7 @@ function addDeleteButtons() {
   }
 }
 
-if (classList) {
+if (classList && !new URLSearchParams(location.search).has('adminClass')) {
   new MutationObserver(addDeleteButtons).observe(classList, { childList: true });
   addDeleteButtons();
 }

@@ -1,0 +1,11 @@
+.admin-shell .table-scroll table{min-width:980px}
+.transfer-controls{display:flex;align-items:center;gap:6px;min-width:220px}
+.transfer-target{min-width:125px;max-width:180px;border:1px solid var(--line);border-radius:8px;padding:9px 8px;background:#fff;color:var(--ink);font:inherit}
+.transfer-class{white-space:nowrap}
+.password-dialog{width:min(480px,calc(100vw - 30px));border:1px solid var(--line);border-radius:18px;padding:0;background:#f8f9f6}
+.password-dialog::backdrop{background:#26332766}
+.password-dialog .dialog-shell>p{margin:12px 0 0;font-size:13px;line-height:1.5}
+.password-dialog .dialog-header h2{margin-bottom:5px}
+.password-field{display:flex;flex-direction:column;gap:7px;margin-top:16px;font-weight:700}
+.password-field input{border:1px solid var(--line);border-radius:9px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)}
+.password-field input:focus{outline:2px solid #a9c5ad;outline-offset:1px}

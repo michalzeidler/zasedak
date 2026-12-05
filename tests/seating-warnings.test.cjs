@@ -22,6 +22,8 @@ function createApp(helpers = {}) {
     return elements.get(selector);
   };
   const context = vm.createContext({
+    URLSearchParams,
+    location: { search: '' },
     document: {
       body: { classList: { add() {}, remove() {} } },
       listeners: {},
@@ -66,6 +68,34 @@ test('class order is saved per user and reapplied without losing new classes', (
     ['c', 'a', 'b']
   );
   assert.match(element('#class-list').innerHTML, /class-item-drag-handle" draggable="true"/);
+});
+
+test('admin class mode loads and saves class data through the admin API', async () => {
+  const apiCalls = [];
+  const room = {
+    id: 'class-1',
+    name: '7.A',
+    rows: 5,
+    desks_per_row: 3,
+    room_layout: null,
+    students: [{ id:'student-1', class_id:'class-1', name:'Anna', seat_index:0, sort_order:0, seating_restrictions:[], color:null }],
+    seatingExclusions: []
+  };
+  const { context } = createApp({
+    location: { search:'?adminClass=class-1' },
+    createClient: () => ({
+      auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) },
+      functions: { invoke: async (name, { body }) => { apiCalls.push({ name, body }); return { data:room, error:null }; } },
+      from: () => { throw new Error('Admin class mode must not access class tables directly.'); }
+    })
+  });
+
+  await vm.runInContext("loadClass('class-1')", context);
+  assert.equal(vm.runInContext('state.adminClassId', context), 'class-1');
+  assert.equal(vm.runInContext('state.activeClass.students[0].name', context), 'Anna');
+  await vm.runInContext('saveSeats()', context);
+  assert.deepEqual(apiCalls.map(call => call.body.action), ['get-class', 'save-seats']);
+  assert.equal(apiCalls[1].body.students[0].class_id, 'class-1');
 });
 
 test('warnings use rows from the board and ignore unseated students', () => {

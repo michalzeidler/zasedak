@@ -9,6 +9,8 @@ Panel je dostupný na `https://michalzeidler.github.io/zasedak/admin/` po přihl
 3. V secrets funkce nastavte `APP_SITE_URL=https://michalzeidler.github.io/zasedak`. Supabase automaticky poskytuje `SUPABASE_URL`, `SUPABASE_ANON_KEY` a `SUPABASE_SERVICE_ROLE_KEY`.
 4. Zveřejněte GitHub Pages z větve obsahující soubory `admin/`, `reset-password/` a Edge Function. Edge Function se nenasazuje automaticky pouhým propojením GitHub repozitáře; nasazení proveďte přes Supabase CLI/Dashboard.
 
-Panel umožňuje přehled účtů a tříd, pozvánky, změnu role, smazání třídy a odeslání bezpečného odkazu pro změnu hesla. Heslo se nikdy nezobrazuje ani nenastavuje administrátorem přímo.
+Panel umožňuje přehled účtů a tříd, pozvánky, změnu role, smazání účtu či třídy, převod třídy na jiný účet, otevření cizí třídy v hlavní aplikaci a odeslání odkazu pro změnu hesla. Administrátor může také nastavit uživateli nové heslo; v administraci se nezobrazuje ani neukládá a Supabase uchovává pouze jeho zabezpečený otisk. Sdělte ho uživateli bezpečným způsobem.
+
+Otevření cizí třídy používá parametr `adminClass` a privilegované operace hlavní aplikace procházejí funkcí `admin-api`, která při každém požadavku ověřuje přihlášení i roli administrátora. Po změně `supabase/functions/admin-api/index.ts` je nutné funkci znovu nasadit přes Supabase CLI nebo Dashboard; samotné zveřejnění GitHub Pages změny Edge Function nenasadí.
 
 Stránka Šablony (`/sablony/`) je zatím prázdná a její obsah i odkaz v nabídce se zobrazují pouze po ověření role administrátora. GitHub Pages však poskytuje statické soubory veřejně; případná budoucí data a operace šablon musí být navíc chráněny na serveru pomocí RLS nebo administrátorské Edge Function.
