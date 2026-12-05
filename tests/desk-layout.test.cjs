@@ -76,7 +76,7 @@ test('the main seating page loads absolute-positioning styles for saved layouts'
   assert.doesNotMatch(printCss, /print-desk-width/);
 });
 
-test('all app pages use the peace-sign favicon', () => {
+test('all app pages use the Z favicon', () => {
   const root = path.join(__dirname, '..');
   for (const page of ['index.html', 'seznamy/index.html', 'sablony/index.html', 'ucebny/index.html', 'admin/index.html', 'reset-password/index.html']) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
@@ -84,5 +84,5 @@ test('all app pages use the peace-sign favicon', () => {
   }
   const favicon = fs.readFileSync(path.join(root, 'assets/favicon.svg'), 'utf8');
   assert.match(favicon, /<circle/);
-  assert.match(favicon, /<path/);
+  assert.match(favicon, /<path d="M9 9h14L9 23h14"/);
 });
