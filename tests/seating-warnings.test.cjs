@@ -192,6 +192,29 @@ test('teacher print preview rotates custom layouts 180 degrees without changing 
   assert.equal(vm.runInContext('state.activeClass.layout[0].y', context), 0.1);
 });
 
+test('teacher print preview swaps students visually in custom desks without swapping their seat data', async () => {
+  const { fitLayoutToBounds } = await import('../desk-layout.mjs');
+  const { context, element } = createApp({ fitLayoutToBounds });
+  vm.runInContext(`
+    state.activeClass = {
+      rows:1,
+      desksPerRow:1,
+      layout:[{ id:'desk-one', x:.5, y:.5, rotation:0 }],
+      students:[
+        { id:'left-student', name:'Anna', seatIndex:0, seatingRestrictions:[] },
+        { id:'right-student', name:'Boris', seatIndex:1, seatingRestrictions:[] }
+      ]
+    };
+    state.teacherPrint = true;
+    renderSeats();
+  `, context);
+
+  const grid = element('#desk-grid').innerHTML;
+  assert.match(grid, /data-seat="0" data-student="left-student"/);
+  assert.match(grid, /data-seat="1" data-student="right-student"/);
+  assert.match(grid, /--desk-rotation:180deg/);
+});
+
 test('rendering marks only incorrectly seated students and describes the warning', () => {
   const { context, element } = createApp();
   vm.runInContext(`

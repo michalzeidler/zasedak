@@ -268,7 +268,7 @@ function renderSeats() {
   warningPanel.innerHTML = warnings.map(({ student, message }) => `<div><strong>${esc(student.name)}</strong>: ${esc(message)}</div>`).join('');
   const deskMarkup = (deskIndex, layoutDesk = null) => {
     const seats = [0,1].map(side => {
-      const actualSide = state.teacherPrint ? 1 - side : side;
+      const actualSide = state.teacherPrint && !Array.isArray(state.activeClass.layout) ? 1 - side : side;
       const index = deskIndex * 2 + actualSide, student = bySeat.get(index), selected = student && state.selectedId === student.id, warning = student ? seatingWarning(student) : '';
       return `<button class="seat ${student?'occupied':'empty'} ${selected?'selected':''} ${warning?'seat-warning':''}" data-seat="${index}" data-student="${student?.id||''}" ${student?`draggable="true" data-student-color="${esc(student.color || '')}"`:''} aria-label="${student?esc(`${student.name}${warning ? `. ${warning}` : ''}`):'Volné místo'}"${warning?` title="${esc(warning)}"`:''}>${student?`<span class="seat-name">${esc(student.name)}</span>${warning?'<span class="seat-warning-icon" aria-hidden="true">!</span>':''}`:'<span class="seat-plus">＋</span>'}</button>`;
     }).join('');
