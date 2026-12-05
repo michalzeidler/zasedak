@@ -83,6 +83,6 @@ test('all app pages use the Z favicon', () => {
     assert.match(html, /rel="icon" type="image\/svg\+xml" href="(?:\.\.\/|\.\/)assets\/favicon\.svg"/, page);
   }
   const favicon = fs.readFileSync(path.join(root, 'assets/favicon.svg'), 'utf8');
-  assert.match(favicon, /<circle/);
-  assert.match(favicon, /<path d="M9 9h14L9 23h14"/);
+  assert.doesNotMatch(favicon, /<circle/);
+  assert.match(favicon, /<path d="M7 6h18v4L12 22h13v4H7v-4L20 10H7V6z" fill="#78a887"/);
 });
