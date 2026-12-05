@@ -2,6 +2,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status,headers:{...corsHeaders,'Content-Type':'application/json'}});
+const errorMessage = (error: unknown) => {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message;
+  if (typeof error === 'string') return error;
+  return 'Administrátorská operace selhala.';
+};
 
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok',{headers:corsHeaders});
@@ -37,5 +43,5 @@ Deno.serve(async request => {
     if(action==='update-class'){const classId=String(body.classId||''),name=String(body.name||'').trim().slice(0,80),rows=Number(body.rows),desks=Number(body.desks_per_row),names=Array.isArray(body.names)?body.names.map(name=>String(name).trim().slice(0,80)).filter(Boolean):[];if(!classId||!name||rows<1||rows>8||desks<1||desks>8)return json({error:'Neplatné údaje třídy.'},400);if(names.length>100||names.length>rows*desks*2)return json({error:'Počet žáků překračuje kapacitu třídy.'},400);const {error:roomError}=await admin.from('classes').update({name,rows,desks_per_row:desks}).eq('id',classId);if(roomError)throw roomError;const {data:existing,error:existingError}=await admin.from('students').select('id,name').eq('class_id',classId);if(existingError)throw existingError;const kept=[];for(let i=0;i<names.length;i++){const old=existing?.find(student=>student.name.toLocaleLowerCase('cs')===names[i].toLocaleLowerCase('cs')&&!kept.includes(student.id));if(old){kept.push(old.id);const {error}=await admin.from('students').update({name:names[i],sort_order:i}).eq('id',old.id);if(error)throw error}else{const {data,error}=await admin.from('students').insert({class_id:classId,name:names[i],sort_order:i,seat_index:null}).select('id').single();if(error)throw error;kept.push(data.id)}}const removeIds=(existing||[]).map(student=>student.id).filter(id=>!kept.includes(id));if(removeIds.length){const {error}=await admin.from('students').delete().in('id',removeIds);if(error)throw error}return json({message:'Třída byla upravena.'})}
     if(action==='delete-class'){const classId=String(body.classId||'');if(!classId)return json({error:'Chybí identifikátor třídy.'},400);const {error}=await admin.from('classes').delete().eq('id',classId);if(error)throw error;return json({message:'Třída byla smazána.'})}
     return json({error:'Neznámá administrátorská akce.'},400);
-  }catch(error){console.error('admin-api error:',error);return json({error:error instanceof Error?error.message:'Administrátorská operace selhala.'},500)}
+  }catch(error){console.error(`admin-api ${String(action)} error:`,error);return json({error:errorMessage(error)},500)}
 });
