@@ -133,3 +133,7 @@ body.teacher-print .classroom .desk-grid {
   -webkit-line-clamp: 3;
   font-size: 10px;
 }
+
+body.teacher-print .layout-desk .seat-name {
+  transform: rotate(180deg);
+}

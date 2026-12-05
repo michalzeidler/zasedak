@@ -66,5 +66,6 @@ test('the main seating page loads absolute-positioning styles for saved layouts'
   const printCss = fs.readFileSync(path.join(root, 'print.css'), 'utf8');
   assert.match(printCss, /width:\s*min\(100%,\s*calc\(165mm\s*\*\s*var\(--layout-ratio\)\)\)\s*!important/);
   assert.match(printCss, /aspect-ratio:\s*var\(--layout-ratio\)\s*!important/);
+  assert.match(printCss, /body\.teacher-print \.layout-desk \.seat-name\s*\{\s*transform:\s*rotate\(180deg\)/);
   assert.doesNotMatch(printCss, /print-desk-width/);
 });
