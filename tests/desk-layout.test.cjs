@@ -68,6 +68,7 @@ test('the main seating page loads absolute-positioning styles for saved layouts'
   assert.match(css, /\.room-card:fullscreen \.room-actions[^}]*display:none!important/);
   assert.match(css, /\.fullscreen-button svg\{[^}]*top:50%;left:50%[^}]*transform:translate\(-50%,-50%\)/);
   assert.match(css, /\.room-card:fullscreen \.desk-seats \.seat-name\{font-size:clamp\(15px,1\.1vw,19px\)/);
+  assert.match(css, /\.room-card:fullscreen \.board\{[^}]*font-size:clamp\(12px,1vw,16px\)/);
   const printCss = fs.readFileSync(path.join(root, 'print.css'), 'utf8');
   assert.match(printCss, /width:\s*min\(100%,\s*calc\(165mm\s*\*\s*var\(--layout-ratio\)\)\)\s*!important/);
   assert.match(printCss, /aspect-ratio:\s*var\(--layout-ratio\)\s*!important/);
