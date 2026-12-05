@@ -357,6 +357,21 @@ function updateFullscreenButton() {
   const label = isFullscreen ? 'Ukončit zobrazení na celou obrazovku' : 'Zobrazit zasedák na celou obrazovku';
   button.setAttribute('aria-label', label);
   button.title = label;
+  fitFullscreenRoom();
+}
+function fitFullscreenRoom() {
+  const room = $('#room-card'), classroom = room.querySelector('.classroom');
+  if (document.fullscreenElement !== room) {
+    classroom.style.zoom = '';
+    return;
+  }
+  const viewport = room.querySelector('.room-scroll');
+  classroom.style.zoom = '1';
+  const width = classroom.offsetWidth, height = classroom.offsetHeight;
+  const availableWidth = viewport.clientWidth - 48, availableHeight = viewport.clientHeight - 48;
+  if (width > 0 && height > 0 && availableWidth > 0 && availableHeight > 0) {
+    classroom.style.zoom = String(Math.min(availableWidth / width, availableHeight / height));
+  }
 }
 async function toggleRoomFullscreen() {
   const room = $('#room-card');
@@ -369,6 +384,7 @@ async function toggleRoomFullscreen() {
 }
 $('#fullscreen-seating').addEventListener('click', toggleRoomFullscreen);
 document.addEventListener?.('fullscreenchange', updateFullscreenButton);
+window.addEventListener?.('resize', fitFullscreenRoom);
 $('#print-teacher').addEventListener('click', () => {
   state.teacherPrint = true;
   document.body.classList.add('teacher-print');

@@ -273,6 +273,12 @@ test('fullscreen button enters and exits fullscreen for the seating card', async
   const { context, element } = createApp();
   let entered = 0, exited = 0;
   const room = element('#room-card');
+  const classroom = element('.classroom'), viewport = element('.room-scroll');
+  room.querySelector = selector => selector === '.classroom' ? classroom : viewport;
+  classroom.offsetWidth = 1200;
+  classroom.offsetHeight = 600;
+  viewport.clientWidth = 1200;
+  viewport.clientHeight = 800;
   room.requestFullscreen = async () => { entered++; };
   context.document.exitFullscreen = async () => { exited++; };
 
@@ -281,6 +287,11 @@ test('fullscreen button enters and exits fullscreen for the seating card', async
   context.document.fullscreenElement = room;
   context.document.listeners.fullscreenchange();
   assert.equal(element('#fullscreen-seating').attributes['aria-pressed'], 'true');
+  assert.equal(classroom.style.zoom, '0.96');
+  context.document.fullscreenElement = null;
+  context.document.listeners.fullscreenchange();
+  assert.equal(classroom.style.zoom, '');
+  context.document.fullscreenElement = room;
   await element('#fullscreen-seating').listeners.click();
   assert.equal(exited, 1);
 });
