@@ -12,14 +12,15 @@ test('desk layout helpers preserve grid dimensions and normalize saved coordinat
   assert.equal(new Set(layout.map(desk => desk.id)).size, 15);
 
   const normalized = helpers.normalizeLayout([{ id:'x', x:0.333, y:0.667, rotation:450 }]);
-  assert.deepEqual(normalized, [{ id:'x', x:0.35, y:0.65, rotation:90 }]);
+  assert.deepEqual(normalized, [{ id:'x', x:0.325, y:0.675, rotation:90 }]);
   assert.equal(helpers.normalizeLayout(null).length, 0);
 });
 
 test('desk positions stay snapped within the classroom canvas', async () => {
   helpers ||= await import('../desk-layout.mjs');
   assert.equal(helpers.clampDeskPosition(-1), 0.08);
-  assert.equal(helpers.clampDeskPosition(0.733), 0.75);
+  assert.equal(helpers.clampDeskPosition(0.733), 0.725);
+  assert.equal(helpers.clampDeskPosition(0.7 + 0.025), 0.725);
   assert.equal(helpers.clampDeskPosition(2), 0.92);
   const added = helpers.findOpenDeskPosition(helpers.createGridLayout(1, 1));
   assert.notDeepEqual([added.x, added.y], [0.5, 0.5]);

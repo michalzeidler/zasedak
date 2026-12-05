@@ -96,10 +96,10 @@ export function findOpenDeskPosition(layout) {
   return { x:clampDeskPosition(best.x), y:clampDeskPosition(best.y), rotation:0 };
 }
 
-export function clampDeskPosition(value, step = 0.05) {
+export function clampDeskPosition(value, step = 0.025) {
   const numeric = Number.isFinite(value) ? value : 0.5;
   const snapped = Math.round(numeric / step) * step;
-  return Math.max(0.08, Math.min(0.92, Number(snapped.toFixed(2))));
+  return Math.max(0.08, Math.min(0.92, Number(snapped.toFixed(3))));
 }
 
 export function createDeskId() {
