@@ -4,7 +4,7 @@ create role anon;
 create role authenticated;
 create role service_role bypassrls;
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
@@ -32,8 +32,10 @@ create policy "Users manage seating exclusions in their own classes" on public.s
 
 \ir ../supabase/migrations/20261205010000_shared_classes.sql
 \ir ../supabase/migrations/20261205010000_shared_classes.sql
+\ir ../supabase/migrations/20261206000000_shared_class_members.sql
+\ir ../supabase/migrations/20261206000000_shared_class_members.sql
 
-insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002'), ('00000000-0000-0000-0000-000000000003');
+insert into auth.users values ('00000000-0000-0000-0000-000000000001','owner@example.test'), ('00000000-0000-0000-0000-000000000002','teacher@example.test'), ('00000000-0000-0000-0000-000000000003','other@example.test');
 insert into public.classes(id,user_id,name) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Třída');
 insert into public.students values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Anna');
 insert into public.class_shares(class_id,user_id) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
@@ -44,6 +46,8 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 do $$
 declare n integer;
 begin
+  if not exists (select 1 from public.shared_class_members() m where m.owner_email='owner@example.test' and m.collaborator_emails = array['teacher@example.test'])
+  then raise exception 'shared user cannot see class accounts'; end if;
   select count(*) into n from public.classes;
   if n <> 1 then raise exception 'shared class not visible'; end if;
   update public.classes set name='Sdílená' where id='10000000-0000-0000-0000-000000000001';
@@ -71,18 +75,40 @@ end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$ begin
-  if exists(select 1 from public.classes) or exists(select 1 from public.students) then raise exception 'unshared user sees class data'; end if;
+  if exists(select 1 from public.classes) or exists(select 1 from public.students) or exists(select 1 from public.shared_class_members()) then raise exception 'unshared user sees class data'; end if;
 end $$;
 reset role;
+insert into public.class_shares(class_id,user_id) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003');
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $$ begin
+  if not exists(select 1 from public.shared_class_members() m where m.collaborator_emails = array['other@example.test','teacher@example.test']) then raise exception 'not all collaborators are visible'; end if;
+end $$;
+reset role;
+delete from public.class_shares where user_id='00000000-0000-0000-0000-000000000003';
 delete from public.class_shares where user_id='00000000-0000-0000-0000-000000000002';
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$ begin
-  if exists(select 1 from public.classes) or exists(select 1 from public.students) then raise exception 'revoked user retains access'; end if;
+  if exists(select 1 from public.classes) or exists(select 1 from public.students) or exists(select 1 from public.shared_class_members()) then raise exception 'revoked user retains access'; end if;
 end $$;
 reset role;
 
 insert into public.class_shares(class_id,user_id) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $$ begin
+  if not exists(select 1 from public.shared_class_members() m where m.owner_email='owner@example.test' and m.collaborator_emails = array['teacher@example.test']) then raise exception 'owner cannot see class accounts'; end if;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform * from public.shared_class_members();
+    raise exception 'anonymous user may call class members function';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 select set_config('request.jwt.claim.role','service_role',false);
 set role service_role;
 update public.classes set user_id='00000000-0000-0000-0000-000000000002' where id='10000000-0000-0000-0000-000000000001';

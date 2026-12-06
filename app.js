@@ -110,6 +110,15 @@ async function loadClasses() {
   for (const student of students || []) counts.set(student.class_id, (counts.get(student.class_id) || 0) + 1);
   const loadedClasses = (classes || []).map(c => ({ id:c.id, name:c.name, ownerId:c.user_id, rows:c.rows, desksPerRow:c.desks_per_row, studentCount:counts.get(c.id) || 0 }));
   state.classes = applyClassOrder(loadedClasses, readClassOrder());
+  const { data: sharing, error: sharingError } = await supabase.rpc('shared_class_members');
+  if (sharingError) {
+    if (!loadClasses.sharingErrorShown) toast(`Informace o sdílení se nepodařilo načíst: ${errorMessage(sharingError)}`, true);
+    loadClasses.sharingErrorShown = true;
+  } else {
+    loadClasses.sharingErrorShown = false;
+    const sharingById = new Map((sharing || []).map(item => [item.class_id, item]));
+    for (const room of state.classes) room.sharing = sharingById.get(room.id);
+  }
   renderClasses();
 }
 function classOrderKey() { return `zasedak.classOrder.${state.userId}`; }
@@ -249,7 +258,10 @@ async function handleDeskEditorAction(action) {
 }
 function renderClasses() {
   if (!state.activeClass) return;
-  $('#class-list').innerHTML = state.classes.map(c => `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}" data-owned="${c.ownerId === state.userId && Boolean(state.userId)}"><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span>${c.ownerId && c.ownerId !== state.userId ? '<small title="Sdílená třída">sdílená</small>' : ''}<small>${c.studentCount}</small></button>`).join('');
+  $('#class-list').innerHTML = state.classes.map(c => {
+    const sharingText = c.sharing ? `Sdílená třída\nMajitel: ${c.sharing.owner_email || '(bez e-mailu)'}\nSdíleno s:\n${c.sharing.collaborator_emails.join('\n')}` : '';
+    return `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}" data-owned="${c.ownerId === state.userId && Boolean(state.userId)}"${sharingText ? ` aria-describedby="sharing-${esc(c.id)}"` : ''}><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span>${sharingText ? `<span class="class-sharing-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M17 13a5 5 0 0 1 4 5v1"/></svg><span class="class-sharing-details" id="sharing-${esc(c.id)}">${esc(sharingText)}</span></span>` : ''}<small>${c.studentCount}</small></button>`;
+  }).join('');
   document.querySelectorAll('.class-item').forEach(button => {
     button.addEventListener('click', () => loadClass(button.dataset.id).catch(e => toast(errorMessage(e), true)));
     const handle = button.querySelector('.class-item-drag-handle');

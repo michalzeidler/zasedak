@@ -102,18 +102,62 @@ test('shared classes are marked and cannot be deleted from the main page', () =>
   const { context, element } = createApp();
   vm.runInContext(`
     state.userId = 'teacher';
-    state.classes = [{ id:'shared', name:'7.A', ownerId:'owner', studentCount:0 }];
+    state.classes = [{ id:'shared', name:'7.A', ownerId:'owner', studentCount:0, sharing:{ owner_email:'owner@example.test', collaborator_emails:['teacher@example.test'] } }];
     state.activeClass = { id:'shared', name:'7.A', ownerId:'owner', rows:1, desksPerRow:1, layout:null, students:[] };
     render();
   `, context);
   assert.equal(element('#delete-class').hidden, true);
   assert.equal(element('#shared-class-notice').hidden, false);
   assert.match(element('#class-list').innerHTML, /data-owned="false"/);
-  assert.match(element('#class-list').innerHTML, /sdílená/);
+  assert.match(element('#class-list').innerHTML, /class-sharing-icon/);
 
   vm.runInContext("state.activeClass.ownerId = 'teacher'; render()", context);
   assert.equal(element('#delete-class').hidden, false);
   assert.equal(element('#shared-class-notice').hidden, true);
+});
+
+test('shared class icon shows escaped accounts for owners and collaborators, but not private classes', () => {
+  const { context, element } = createApp();
+  vm.runInContext(`
+    state.userId = 'owner';
+    state.activeClass = { id:'shared' };
+    state.classes = [
+      { id:'shared', name:'7.A', ownerId:'owner', studentCount:2,
+        sharing:{ owner_email:'owner@example.test', collaborator_emails:['teacher@example.test', '<x>@example.test'] } },
+      { id:'private', name:'8.A', ownerId:'owner', studentCount:0 }
+    ];
+    renderClasses();
+  `, context);
+  const html = element('#class-list').innerHTML;
+  assert.equal((html.match(/class-sharing-icon/g) || []).length, 1);
+  assert.match(html, /Majitel: owner@example.test/);
+  assert.match(html, /teacher@example.test/);
+  assert.match(html, /&lt;x&gt;@example.test/);
+  vm.runInContext("state.userId = 'teacher'; renderClasses()", context);
+  assert.match(element('#class-list').innerHTML, /class-sharing-icon/);
+});
+
+test('class list loads sharing details and reports failures without blocking classes', async () => {
+  let sharingError = null;
+  const { context, element } = createApp({
+    createClient: () => ({
+      auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) },
+      from: table => ({ select: () => ({
+        order: async () => ({ data:[{ id:'class-1', user_id:'owner', name:'7.A', rows:5, desks_per_row:3 }], error:null }),
+        then: resolve => resolve({ data:[], error:null })
+      }) }),
+      rpc: async () => sharingError
+        ? { data:null, error:{ message:'Funkce není dostupná' } }
+        : { data:[{ class_id:'class-1', owner_email:'owner@example.test', collaborator_emails:['teacher@example.test'] }], error:null }
+    })
+  });
+  vm.runInContext("state.userId = 'owner'; state.activeClass = { id:'class-1' }", context);
+  await vm.runInContext('loadClasses()', context);
+  assert.match(element('#class-list').innerHTML, /teacher@example.test/);
+  sharingError = true;
+  await vm.runInContext('loadClasses()', context);
+  assert.equal(vm.runInContext('state.classes.length', context), 1);
+  assert.match(element('#toast').textContent, /Funkce není dostupná/);
 });
 
 test('warnings use rows from the board and ignore unseated students', () => {
