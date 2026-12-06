@@ -109,7 +109,8 @@ test('shared classes are marked and cannot be deleted from the main page', () =>
   assert.equal(element('#delete-class').hidden, true);
   assert.equal(element('#shared-class-notice').hidden, false);
   assert.match(element('#class-list').innerHTML, /data-owned="false"/);
-  assert.match(element('#class-list').innerHTML, /class-sharing-icon/);
+  assert.match(element('#class-list').innerHTML, /class-sharing-button/);
+  assert.match(element('#class-list').innerHTML, /Odpojit se od třídy/);
 
   vm.runInContext("state.activeClass.ownerId = 'teacher'; render()", context);
   assert.equal(element('#delete-class').hidden, false);
@@ -129,12 +130,41 @@ test('shared class icon shows escaped accounts for owners and collaborators, but
     renderClasses();
   `, context);
   const html = element('#class-list').innerHTML;
-  assert.equal((html.match(/class-sharing-icon/g) || []).length, 1);
+  assert.equal((html.match(/class-sharing-button/g) || []).length, 1);
   assert.match(html, /Majitel: owner@example.test/);
   assert.match(html, /teacher@example.test/);
   assert.match(html, /&lt;x&gt;@example.test/);
   vm.runInContext("state.userId = 'teacher'; renderClasses()", context);
-  assert.match(element('#class-list').innerHTML, /class-sharing-icon/);
+  assert.match(element('#class-list').innerHTML, /Odpojit se od třídy/);
+});
+
+test('collaborators can remove only their own share from the database', async () => {
+  const filters = [];
+  const { context } = createApp({
+    createClient: () => ({
+      auth: { onAuthStateChange() {}, getSession: () => new Promise(() => {}) },
+      from: table => ({
+        delete: () => ({
+          eq(column, value) { filters.push([table, column, value]); return this; },
+          select() { return this; },
+          maybeSingle: async () => ({ data:{ class_id:'shared' }, error:null })
+        })
+      })
+    })
+  });
+  vm.runInContext(`
+    state.userId = 'teacher';
+    state.classes = [{ id:'shared', name:'7.A', ownerId:'owner' }];
+  `, context);
+
+  await vm.runInContext("disconnectFromClass('shared')", context);
+  assert.deepEqual(filters, [
+    ['class_shares', 'class_id', 'shared'],
+    ['class_shares', 'user_id', 'teacher']
+  ]);
+  await assert.rejects(vm.runInContext("disconnectFromClass('private')", context), /Odpojit lze pouze/);
+  vm.runInContext("state.classes[0].ownerId = 'teacher'", context);
+  await assert.rejects(vm.runInContext("disconnectFromClass('shared')", context), /Odpojit lze pouze/);
 });
 
 test('class list loads sharing details and reports failures without blocking classes', async () => {

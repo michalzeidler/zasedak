@@ -8,6 +8,7 @@ Panel je dostupný na `https://michalzeidler.github.io/zasedak/admin/` po přihl
    Pro databázová oprávnění Edge Function spusťte také `supabase/migrations/20261205000000_admin_service_role_grants.sql` po vytvoření tabulek.
    Pro sdílení tříd spusťte `supabase/migrations/20261205010000_shared_classes.sql` v SQL Editoru po předchozích migracích.
    Pro zobrazení spolupracovníků v přehledu tříd spusťte následně `supabase/migrations/20261206000000_shared_class_members.sql`.
+   Pro umožnění spolupracovníkům odpojit se od sdílené třídy spusťte také `supabase/migrations/20261206020000_allow_self_unshare.sql`.
 2. Nasaďte `supabase/functions/admin-api/index.ts` jako Edge Function `admin-api` přes Supabase CLI nebo Dashboard. Vypněte vestavěné JWT ověření funkce pouze tehdy, pokud funkce nemůže sama ověřovat Bearer token; tato implementace ověřuje token přes `auth.getUser()` a roli přes databázový profil.
 3. V secrets funkce nastavte `APP_SITE_URL=https://michalzeidler.github.io/zasedak`. Supabase automaticky poskytuje `SUPABASE_URL`, `SUPABASE_ANON_KEY` a `SUPABASE_SERVICE_ROLE_KEY`.
 4. Zveřejněte GitHub Pages z větve obsahující soubory `admin/`, `reset-password/` a Edge Function. Edge Function se nenasazuje automaticky pouhým propojením GitHub repozitáře; nasazení proveďte přes Supabase CLI/Dashboard.

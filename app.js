@@ -260,7 +260,9 @@ function renderClasses() {
   if (!state.activeClass) return;
   $('#class-list').innerHTML = state.classes.map(c => {
     const sharingText = c.sharing ? `Sdílená třída\nMajitel: ${c.sharing.owner_email || '(bez e-mailu)'}\nSdíleno s:\n${c.sharing.collaborator_emails.join('\n')}` : '';
-    return `<button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}" data-owned="${c.ownerId === state.userId && Boolean(state.userId)}"${sharingText ? ` aria-describedby="sharing-${esc(c.id)}"` : ''}><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span>${sharingText ? `<span class="class-sharing-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M17 13a5 5 0 0 1 4 5v1"/></svg><span class="class-sharing-details" id="sharing-${esc(c.id)}">${esc(sharingText)}</span></span>` : ''}<small>${c.studentCount}</small></button>`;
+    const shared = Boolean(c.sharing);
+    const isOwner = c.ownerId === state.userId && Boolean(state.userId);
+    return `<div class="class-item-row"><button class="class-item ${c.id === state.activeClass.id ? 'active' : ''}" data-id="${esc(c.id)}" data-owned="${isOwner}"><span class="class-item-drag-handle" draggable="true" title="Přetažením změnit pořadí tříd" aria-label="Přetažením změnit pořadí třídy">▦</span><span class="class-item-name">${esc(c.name)}</span><small>${c.studentCount}</small></button>${shared ? `<div class="class-sharing-wrap"><button type="button" class="class-sharing-button" data-class-id="${esc(c.id)}" aria-label="Informace o sdílení třídy ${esc(c.name)}" aria-expanded="false" aria-controls="sharing-${esc(c.id)}" title="Informace o sdílení"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 0 0 6M17 13a5 5 0 0 1 4 5v1"/></svg></button><div class="class-sharing-menu" id="sharing-${esc(c.id)}" hidden><p>${esc(sharingText)}</p>${isOwner ? '' : `<button type="button" class="class-unshare-button" data-class-id="${esc(c.id)}">Odpojit se od třídy</button>`}</div></div>` : ''}</div>`;
   }).join('');
   document.querySelectorAll('.class-item').forEach(button => {
     button.addEventListener('click', () => loadClass(button.dataset.id).catch(e => toast(errorMessage(e), true)));
@@ -295,6 +297,55 @@ function renderClasses() {
       reorderClasses(sourceId, button.dataset.id, event.clientY >= bounds.top + bounds.height / 2);
     });
   });
+  document.querySelectorAll('.class-sharing-button').forEach(button => {
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      const menu = document.getElementById(button.getAttribute('aria-controls'));
+      const opening = menu.hidden;
+      document.querySelectorAll('.class-sharing-menu').forEach(otherMenu => {
+        otherMenu.hidden = true;
+        otherMenu.previousElementSibling?.setAttribute('aria-expanded', 'false');
+      });
+      menu.hidden = !opening;
+      button.setAttribute('aria-expanded', String(opening));
+    });
+  });
+  document.querySelectorAll('.class-unshare-button').forEach(button => {
+    button.addEventListener('click', async event => {
+      event.stopPropagation();
+      const room = state.classes.find(item => item.id === button.dataset.classId);
+      if (!room) return;
+      if (!window.confirm(`Opravdu se odpojit od třídy „${room.name}“? Třída a její data zůstanou zachovány.`)) return;
+      button.disabled = true;
+      try {
+        await disconnectFromClass(room.id);
+        toast(`Odpojili jste se od třídy „${room.name}“.`);
+        await loadClasses();
+        if (state.activeClass?.id === room.id) {
+          if (state.classes.length) {
+            await loadClass(state.classes[0].id);
+          } else {
+            const { data, error } = await supabase.from('classes').insert({ name:'Moje třída', rows:5, desks_per_row:3 }).select('id').single();
+            if (error) throw error;
+            await loadClasses();
+            await loadClass(data.id);
+          }
+        }
+      } catch (error) {
+        toast(`Odpojení od třídy se nepodařilo: ${errorMessage(error)}`, true);
+        button.disabled = false;
+      }
+    });
+  });
+}
+async function disconnectFromClass(classId) {
+  const room = state.classes.find(item => item.id === classId);
+  if (!room || room.ownerId === state.userId) throw new Error('Odpojit lze pouze vlastní přístup ke sdílené třídě.');
+  const { data, error } = await supabase.from('class_shares')
+    .delete().eq('class_id', classId).eq('user_id', state.userId).select('class_id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Přístup ke třídě už není sdílen.');
+  return room;
 }
 function renderSeats() {
   const grid = $('#desk-grid'); grid.style.setProperty('--columns', state.activeClass.desksPerRow);

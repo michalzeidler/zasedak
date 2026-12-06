@@ -10,12 +10,15 @@ const classList = document.querySelector('#class-list');
 function addDeleteButtons() {
   if (!classList) return;
   for (const item of classList.querySelectorAll('.class-item')) {
-    if (item.parentElement.classList.contains('class-item-row')) continue;
     if (item.dataset.owned !== 'true') continue;
-    const row = document.createElement('div');
-    row.className = 'class-item-row';
-    item.before(row);
-    row.append(item);
+    let row = item.parentElement;
+    if (!row.classList.contains('class-item-row')) {
+      row = document.createElement('div');
+      row.className = 'class-item-row';
+      item.before(row);
+      row.append(item);
+    }
+    if (row.querySelector('.class-delete-button')) continue;
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'class-delete-button';

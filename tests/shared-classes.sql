@@ -34,6 +34,8 @@ create policy "Users manage seating exclusions in their own classes" on public.s
 \ir ../supabase/migrations/20261205010000_shared_classes.sql
 \ir ../supabase/migrations/20261206000000_shared_class_members.sql
 \ir ../supabase/migrations/20261206000000_shared_class_members.sql
+\ir ../supabase/migrations/20261206020000_allow_self_unshare.sql
+\ir ../supabase/migrations/20261206020000_allow_self_unshare.sql
 
 insert into auth.users values ('00000000-0000-0000-0000-000000000001','owner@example.test'), ('00000000-0000-0000-0000-000000000002','teacher@example.test'), ('00000000-0000-0000-0000-000000000003','other@example.test');
 insert into public.classes(id,user_id,name) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Třída');
@@ -83,6 +85,16 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 do $$ begin
   if not exists(select 1 from public.shared_class_members() m where m.collaborator_emails = array['other@example.test','teacher@example.test']) then raise exception 'not all collaborators are visible'; end if;
+end $$;
+do $$
+declare n integer;
+begin
+  delete from public.class_shares where class_id='10000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-000000000003';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'collaborator can remove another users share'; end if;
+  delete from public.class_shares where class_id='10000000-0000-0000-0000-000000000001' and user_id='00000000-0000-0000-0000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'collaborator cannot remove own share'; end if;
 end $$;
 reset role;
 delete from public.class_shares where user_id='00000000-0000-0000-0000-000000000003';
